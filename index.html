@@ -143,6 +143,12 @@ pre.preview{white-space:pre-wrap;background:var(--bg);border:1px solid var(--lin
 .alarm .box{border:4px solid var(--warn)}
 .alarm-title{font-size:1.6rem;font-weight:900;text-align:center;margin:6px 0 10px}
 /* Assistente inicial */
+#mTg{z-index:1600}
+.code{font-family:ui-monospace,Menlo,monospace;background:var(--bg);border:2px dashed var(--line);border-radius:10px;padding:8px 10px;font-weight:800;overflow-wrap:anywhere;flex:1}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps>li{counter-increment:s;position:relative;padding:0 0 14px 46px}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--pri);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center}
+body.hc .steps>li::before{color:#000}
 #wizard{position:fixed;inset:0;z-index:1500;background:var(--bg);overflow:auto;display:none}
 #wizard.open{display:block}
 .wz{max-width:620px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom))}
@@ -383,6 +389,16 @@ body.hc .toast{background:#ff0;color:#000}
  </div>
 </div>
 
+<!-- Telegram passo a passo -->
+<div class="modal" id="mTg" role="dialog" aria-modal="true" aria-labelledby="tgT">
+ <div class="box">
+  <div class="box-h"><h3 id="tgT">📣 Grupo da família no Telegram</h3><button class="x" data-act="tgClose" aria-label="Fechar">✕</button></div>
+  <div class="wz-prog" id="tgProg"></div>
+  <div id="tgBody"></div>
+  <div class="acts"><button class="btn btn-2" data-act="tgBack" id="tgBackBtn">⬅️ Voltar</button><button class="btn btn-ok" data-act="tgNext" id="tgNextBtn" style="flex:1">Próximo ➡️</button></div>
+ </div>
+</div>
+
 <!-- Ajustes -->
 <div class="modal" id="mCfg" role="dialog" aria-modal="true">
  <div class="box">
@@ -396,11 +412,20 @@ body.hc .toast{background:#ff0;color:#000}
      <div class="fg"><label>Tamanho da letra</label><select class="fc" name="fontScale"><option value="1">Normal</option><option value="1.15">Grande</option><option value="1.3">Muito grande</option><option value="1.45">Enorme</option></select></div>
      <label class="check"><input type="checkbox" name="contrast" /> Alto contraste (fundo preto, letra amarela)</label>
    </fieldset>
-   <fieldset><legend>👨‍👩‍👧 Família no WhatsApp</legend>
+   <fieldset><legend>📣 Grupo da família no Telegram</legend>
+     <div id="tgStatus" class="hint" style="font-size:1rem"></div>
+     <div class="acts">
+       <button type="button" class="btn btn-ok btn-sm" data-act="tgOpen">📣 Configurar (passo a passo)</button>
+       <button type="button" class="btn btn-2 btn-sm" data-act="tgTest" id="tgTestBtn">📨 Enviar teste</button>
+       <button type="button" class="btn btn-2 btn-sm" data-act="tgOff" id="tgOffBtn">🔌 Desligar</button>
+     </div>
+   </fieldset>
+   <fieldset><legend>👨‍👩‍👧 Sem Telegram: WhatsApp</legend>
      <div class="fg"><label>Nome do grupo</label><input class="fc" name="groupName" /></div>
      <div class="fg"><label>Link de convite do grupo</label><input class="fc" name="groupLink" inputmode="url" /></div>
+     <div class="hint" style="margin-bottom:8px">Com o Telegram ligado, os avisos vão direto para o grupo do Telegram e estas opções ficam de reserva.</div>
      <div class="fg"><label>Como enviar</label><select class="fc" name="sendMode">
-       <option value="compartilhar">Pelo WhatsApp do celular (toca e escolhe o grupo)</option>
+       <option value="compartilhar">Abrir o WhatsApp para eu escolher o grupo</option>
        <option value="automatico">Automático, pela planilha (notificação no celular dos filhos)</option></select>
        <div class="hint">No automático, os filhos cadastrados na aba “Família” da planilha recebem notificação (app ntfy), e-mail ou Telegram. Alertas de remédio esquecido e de medida fora do normal saem da planilha mesmo com este celular desligado.</div></div>
      <div class="fg" style="margin:0"><label>Quando avisar</label><select class="fc" name="notify">
@@ -493,6 +518,7 @@ const DEFAULT_CONFIG = {
   groupLink: '', // NÃO coloque o link aqui: o código fica público no GitHub. Configure pelo app.
   sendMode: 'compartilhar', notify: 'alertas',
   sheetUrl: '', sheetToken: '', fontScale: 1, contrast: false, onboarded: false,
+  tgToken: '', tgBot: '', tgBotName: '', tgChat: '', tgChatTitle: '',
   targets: { ...DEFAULT_TARGETS }
 };
 
@@ -521,7 +547,7 @@ function seed() {
       { id: 'v1', type: 'pressao', sis: 120, dia: 80, pulso: 72, at: at(8, 15), level: 'normal', label: 'Normal', origin: 'Exemplo', sample: true },
       { id: 'v2', type: 'glicose', val: 96, context: 'Em jejum', at: at(7, 45), level: 'normal', label: 'Normal', origin: 'Exemplo', sample: true }
     ],
-    docs: [], queue: [], lastSync: null, lastPull: null
+    docs: [], queue: [], tgQueue: [], lastSync: null, lastPull: null
   };
 }
 
@@ -532,7 +558,7 @@ function load() {
       const s = JSON.parse(raw);
       s.config = { ...DEFAULT_CONFIG, ...(s.config || {}) };
       s.config.targets = { ...DEFAULT_TARGETS, ...((s.config || {}).targets || {}) };
-      for (const k of ['meds', 'doses', 'appts', 'vitals', 'docs', 'queue']) if (!Array.isArray(s[k])) s[k] = [];
+      for (const k of ['meds', 'doses', 'appts', 'vitals', 'docs', 'queue', 'tgQueue']) if (!Array.isArray(s[k])) s[k] = [];
       return s;
     }
   } catch (e) { console.warn('Falha ao ler dados', e); }
@@ -839,10 +865,12 @@ function autoNotify(text, level, kind) {
 /* Com a planilha ligada, os ALERTAS de medidas e de remédio esquecido saem da própria planilha
    (notificação nos celulares dos filhos cadastrados na aba Família). O app só pede envio do resto. */
 function notifyFamily(text, level = 'normal', kind = 'manual') {
-  const auto = cfg().sendMode === 'automatico' && sheetReady();
+  const viaTg = tgReady(), viaSheet = !viaTg && cfg().sendMode === 'automatico' && sheetReady(), auto = viaTg || viaSheet;
   if (auto) {
-    if (!(kind === 'vital' && level !== 'normal')) enqueue('notify', { text, level, kind });
-    toast(navigator.onLine ? '📨 Família avisada' : '📨 A família será avisada quando voltar a internet');
+    // Alertas de medidas: se a planilha estiver ligada, quem avisa é ela (evita mensagem duplicada no grupo)
+    const sheetDoesIt = sheetReady() && kind === 'vital' && level !== 'normal';
+    if (!sheetDoesIt) { if (viaTg) tgSend(text, level, kind); else enqueue('notify', { text, level, kind }); }
+    toast(navigator.onLine ? (viaTg ? '📨 Enviado no grupo do Telegram' : '📨 Família avisada') : '📨 Será enviado quando voltar a internet');
     if (level !== 'urgente') return;
   }
   shareText = text;
@@ -851,7 +879,7 @@ function notifyFamily(text, level = 'normal', kind = 'manual') {
     ? `<div class="banner b-bad">Valor muito fora do normal. <br>Se houver <b>dor no peito, falta de ar, confusão, desmaio, fraqueza ou fala enrolada</b>, ligue já para o SAMU.<br><a class="btn btn-bad btn-wide" style="margin-top:8px" href="tel:192">📞 Ligar 192 (SAMU)</a></div>` : '';
   $('#shPrev').textContent = text;
   $('#shBtns').innerHTML = auto
-    ? `<div class="banner b-info">A família já foi avisada automaticamente.</div><button class="btn btn-2" data-act="close">Fechar</button>`
+    ? `<div class="banner b-info">A família já foi avisada ${viaTg ? 'no grupo do Telegram' : 'automaticamente'}.</div><button class="btn btn-2" data-act="close">Fechar</button>`
     : `<button class="btn btn-ok" data-act="shareSend">📲 Enviar no WhatsApp</button>
        ${cfg().groupLink ? `<button class="btn btn-2" data-act="shareGroup">📋 Copiar e abrir o grupo “${esc(cfg().groupName)}”</button>` : ''}
        <button class="btn btn-2 btn-sm" data-act="close">Agora não</button>`;
@@ -883,7 +911,7 @@ let syncing = false, syncError = '';
 const sheetReady = () => !!(cfg().sheetUrl && cfg().sheetToken);
 function enqueue(type, data) {
   if (!sheetReady() || (data && data.sample)) return;
-  if (type === 'med' || type === 'appt' || type === 'dose') state.queue = state.queue.filter(q => !(q.type === type && q.data.id === data.id));
+  if (type === 'med' || type === 'appt' || type === 'dose' || type === 'cfgTelegram') state.queue = state.queue.filter(q => !(q.type === type && q.data.id === data.id));
   state.queue.push({ qid: uid('q'), type, data: JSON.parse(JSON.stringify(data)), at: new Date().toISOString() });
   if (state.queue.length > 3000) state.queue = state.queue.slice(-3000);
   save(); setTimeout(flushQueue, 300);
@@ -925,6 +953,7 @@ async function pullSheet(manual) {
       }
     };
     merge(state.meds, j.meds, 'med'); merge(state.appts, j.appts, 'appt');
+    if (j.telegram && j.telegram.k && j.telegram.c && !tgReady()) { applyTg(j.telegram); changed = true; }
     state.lastPull = new Date().toISOString(); syncError = '';
     save(); if (changed) { render(); toast('🔄 Atualizado com a planilha da família'); }
     else if (manual) toast('✅ Planilha conferida: tudo em dia');
@@ -1111,8 +1140,9 @@ function renderStatus() {
   $('#status').classList.toggle('off', !on);
   $('#statusTxt').textContent = on ? '🟢 Com internet' : '🟠 Sem internet — tudo fica salvo no celular';
   const p = $('#syncPill');
-  if (!sheetReady()) { p.style.display = 'none'; return; }
+  if (!sheetReady() && !(tgReady() && state.tgQueue.length)) { p.style.display = 'none'; return; }
   p.style.display = 'inline-block';
+  if (tgReady() && state.tgQueue.length) { p.style.display = 'inline-block'; p.textContent = `⏳ ${state.tgQueue.length} aviso(s) para o Telegram`; if (!sheetReady()) return; }
   p.textContent = syncing ? '🔄 Enviando...' : state.queue.length ? `⏳ ${state.queue.length} para enviar` : syncError ? '⚠️ Planilha com erro' : state.lastSync || state.lastPull ? `☁️ Planilha ok ${hm(new Date(state.lastSync > (state.lastPull || '') ? state.lastSync : state.lastPull))}` : '☁️ Planilha ligada';
 }
 function renderBanners() {
@@ -1337,6 +1367,7 @@ function openSettings() {
   f.elements.fontScale.value = String(c.fontScale || 1); f.elements.contrast.checked = !!c.contrast;
   for (const k of ['sisMax', 'diaMax', 'sisMin', 'diaMin', 'gMin', 'gJejum', 'gPos']) f.elements['t_' + k].value = c.targets[k];
   $('#sheetInfo').textContent = sheetReady() ? `Última sincronização: ${state.lastSync ? fmtDT(state.lastSync) : 'ainda não'} • Na fila: ${state.queue.length}${syncError ? ' • Erro: ' + syncError : ''}` : 'Planilha não ligada. Veja o guia de instalação.';
+  renderTgStatus();
   $('#aboutInfo').textContent = `Versão ${VERSION} • ${state.meds.length} remédios • ${state.vitals.length} medições • ${state.docs.length} documentos`;
   openModal('mCfg');
 }
@@ -1363,6 +1394,7 @@ function clearSamples(silent) {
 function pushAll() {
   if (!sheetReady()) { toast('Ligue a planilha primeiro.'); return; }
   for (const m of state.meds) enqueue('med', m); for (const a of state.appts) enqueue('appt', a);
+  if (tgReady()) enqueue('cfgTelegram', tgPayload());
   for (const d of state.doses) enqueue('dose', d); for (const v of [...state.vitals].reverse()) if (!state.queue.some(q => q.data.id === v.id)) enqueue('vital', v);
   toast(`⬆️ ${state.queue.length} registros na fila para a planilha`);
 }
@@ -1443,6 +1475,178 @@ $('#fCfg').addEventListener('submit', saveSettings);
 $('#fSpec').addEventListener('change', renderDocs); $('#fDoc').addEventListener('change', renderDocs);
 $('#restoreInput').addEventListener('change', e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; });
 
+/* ---------- Telegram acoplado ---------- */
+const tgReady = () => !!(cfg().tgToken && cfg().tgChat);
+const tgPayload = () => ({ id: 'telegram', k: cfg().tgToken, c: cfg().tgChat, n: cfg().tgChatTitle, b: cfg().tgBot });
+function applyTg(t) { const c = cfg(); c.tgToken = t.k; c.tgChat = String(t.c); c.tgChatTitle = t.n || c.tgChatTitle || 'Grupo da família'; c.tgBot = t.b || c.tgBot || ''; save(); }
+async function tgApi(method, params = {}, token = cfg().tgToken) {
+  const body = new URLSearchParams(); // formulário simples = sem pré-verificação CORS
+  for (const [k, v] of Object.entries(params)) if (v != null) body.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', body, signal: ctl.signal });
+    const j = await r.json();
+    if (!j.ok) { const e = new Error(j.description || 'erro no Telegram'); e.code = j.error_code; e.params = j.parameters; throw e; }
+    return j.result;
+  } finally { clearTimeout(tm); }
+}
+function tgSend(text, level = 'normal', kind = '') {
+  state.tgQueue.push({ id: uid('t'), text: String(text).replace(/\*/g, ''), silent: level === 'normal' && kind !== 'boletim', at: new Date().toISOString() });
+  if (state.tgQueue.length > 200) state.tgQueue = state.tgQueue.slice(-200);
+  save(); flushTg();
+}
+let tgSending = false, tgError = '';
+async function flushTg() {
+  if (tgSending || !tgReady() || !state.tgQueue.length || !navigator.onLine) return;
+  tgSending = true;
+  try {
+    while (state.tgQueue.length) {
+      const m = state.tgQueue[0], late = Date.now() - new Date(m.at) > 10 * 60000;
+      try {
+        await tgApi('sendMessage', { chat_id: cfg().tgChat, text: (late ? `🕓 (mensagem de ${fmtDT(m.at)}, enviada quando a internet voltou)\n` : '') + m.text, disable_notification: m.silent });
+        tgError = '';
+      } catch (e) {
+        if (e.params && e.params.migrate_to_chat_id) { cfg().tgChat = String(e.params.migrate_to_chat_id); save(); continue; } // grupo virou supergrupo
+        if (e.code === 429) break; // muitas mensagens: tenta depois
+        if (e.code >= 400 && e.code < 500) { tgError = e.code === 403 ? 'o robô foi removido do grupo' : e.message; toast('⚠️ Telegram: ' + tgError); }
+        else break; // rede: tenta de novo depois
+      }
+      state.tgQueue.shift(); save();
+    }
+  } catch (e) {} finally { tgSending = false; renderStatus(); }
+}
+function suggestBotUser() {
+  const n = norm(firstName()).replace(/^(dona|seu)\s+/, '').split(/\s+/)[0].replace(/[^a-z0-9]/g, '') || 'familia';
+  return `agenda_${n.slice(0, 12)}_${Math.random().toString(36).slice(2, 6)}_bot`;
+}
+const TG = { step: 0, token: '', bot: null, groups: [], chat: null, poll: null, botUser: '', tested: false };
+function openTg() {
+  TG.step = 0; TG.token = ''; TG.bot = null; TG.groups = []; TG.chat = null; TG.tested = false; TG.botUser = suggestBotUser();
+  openModal('mTg'); renderTg();
+}
+function copyBtn(txt) { return `<div class="row" style="margin:6px 0;flex-wrap:nowrap"><span class="code">${esc(txt)}</span><button class="btn btn-2 btn-sm" data-act="tgCopy" data-id="${esc(txt)}">📋 Copiar</button></div>`; }
+function renderTg() {
+  const st = TG.step, nome = (firstName() || 'Família').replace(/^(Dona|Seu)\s+/i, '');
+  $('#tgProg').innerHTML = [0, 1, 2, 3].map(i => `<span class="${i <= st ? 'on' : ''}"></span>`).join('');
+  $('#tgBackBtn').style.visibility = st ? 'visible' : 'hidden';
+  const next = $('#tgNextBtn');
+  next.textContent = st === 3 ? '✅ Chegou! Concluir' : 'Próximo ➡️';
+  next.disabled = (st === 1 && !TG.bot) || (st === 2 && !TG.chat);
+  next.style.opacity = next.disabled ? .45 : 1;
+  let h = '';
+  if (st === 0) h = `<p><b>Como funciona:</b> você cria um <b>robô</b> no Telegram (um contato automático, grátis) e coloca ele num <b>grupo com os filhos</b>. Quando ${esc(nome)} tocar em “Avisar a família”, ou quando acontecer algo importante, o app manda a mensagem no grupo sozinho.</p>
+    <div class="card"><div>✅ Grátis e oficial, sem risco de bloqueio</div><div>✅ Notificação no celular de cada filho</div><div>✅ Alerta importante chega com som; aviso comum, sem som</div><div>✅ Sem internet? A mensagem sai quando a conexão voltar</div></div>
+    <p><b>Você vai precisar de:</b> o Telegram instalado <b>neste celular</b> e uns 10 minutos. Todos os filhos que vão receber os avisos também precisam ter o Telegram.</p>
+    <a class="btn btn-2 btn-wide" href="https://telegram.org/dl" target="_blank" rel="noopener">⬇️ Ainda não tenho o Telegram: instalar</a>
+    <div class="hint" style="margin-top:10px">💡 Prefere fazer pelo computador? Na planilha, use o menu ❤️ Agenda Médica → “Conectar grupo do Telegram”. Este celular recebe a configuração sozinho.</div>`;
+  if (st === 1) h = `<h3 style="margin:4px 0 10px">🤖 Parte 1: criar o robô</h3>
+    <ol class="steps">
+      <li>Toque no botão abaixo. O Telegram abre a conversa com o <b>BotFather</b>, o robô oficial que cria robôs. Toque em <b>INICIAR</b>.<br><a class="btn btn-pri btn-sm" style="margin-top:6px" href="https://t.me/BotFather" target="_blank" rel="noopener">🤖 Abrir o BotFather</a></li>
+      <li>Copie e envie este comando para ele:${copyBtn('/newbot')}</li>
+      <li>Ele pergunta o <b>nome</b> do robô. Copie e envie:${copyBtn('Agenda Médica de ' + nome)}</li>
+      <li>Ele pede um <b>nome de usuário</b>, que precisa terminar em “bot”. Copie e envie:${copyBtn(TG.botUser)}
+        <button class="btn btn-2 btn-sm" data-act="tgNewUser">🔄 Ele disse que já existe? Gerar outro</button></li>
+      <li>O BotFather responde <b>“Done! Congratulations...”</b> e mostra um código parecido com <span class="code" style="display:inline;padding:2px 6px">123456789:AAHk...</span>. Esse é o <b>token</b>. <b>Toque no código</b> (o Telegram copia sozinho) e volte para este app.</li>
+      <li>Cole o token aqui:
+        <textarea class="fc" id="tgTok" rows="2" placeholder="Cole aqui o token" autocomplete="off">${esc(TG.token)}</textarea>
+        <button class="btn btn-ok btn-wide" data-act="tgCheck" style="margin-top:6px">✅ Verificar o robô</button>
+        <div class="hint" id="tgTokInfo">${TG.bot ? `✅ Robô <b>${esc(TG.bot.first_name)}</b> (@${esc(TG.bot.username)}) pronto!` : ''}</div></li>
+    </ol>
+    <div class="banner b-warn">🔒 O token é a senha do robô. Não mande para ninguém nem poste em grupos.</div>`;
+  if (st === 2) h = `<h3 style="margin:4px 0 10px">👨‍👩‍👧 Parte 2: o grupo da família</h3>
+    <ol class="steps">
+      <li><b>Crie o grupo</b> no Telegram: toque no ✏️ (lápis) → <b>Novo grupo</b> → escolha os filhos → dê o nome:${copyBtn('Saúde da ' + nome)}<span class="hint">Já tem um grupo da família no Telegram? Pode usar o mesmo.</span></li>
+      <li>Volte aqui e toque no botão abaixo. O Telegram mostra os seus grupos: <b>escolha o da família</b> e confirme <b>Adicionar</b>.<br>
+        <a class="btn btn-pri btn-sm" style="margin-top:6px" href="https://t.me/${esc(TG.bot ? TG.bot.username : '')}?startgroup=agenda" target="_blank" rel="noopener">➕ Colocar o robô no grupo</a></li>
+      <li>Volte para este app. <b>Ele encontra o grupo sozinho.</b></li>
+    </ol>
+    <div class="card" id="tgFound">${tgFoundHtml()}</div>
+    <button class="btn btn-2 btn-wide" data-act="tgSearch">🔄 Procurar o grupo de novo</button>
+    <details style="margin-top:8px"><summary>Não está encontrando?</summary><div class="small">
+      • Confira se o robô aparece na <b>lista de membros</b> do grupo.<br>
+      • No grupo, envie esta mensagem e depois toque em “Procurar de novo”:${copyBtn('/start@' + (TG.bot ? TG.bot.username : ''))}
+      • O grupo foi criado há poucos segundos? Espere um pouco e tente de novo.</div></details>`;
+  if (st === 3) h = `<h3 style="margin:4px 0 10px">📨 Parte 3: teste</h3>
+    <p>Enviei uma mensagem de teste para o grupo <b>${esc(TG.chat ? TG.chat.title : '')}</b>.</p>
+    <div class="card" id="tgTestInfo">${TG.tested ? '✅ Mensagem enviada.' : '⏳ Enviando...'}</div>
+    <p><b>Abra o grupo no Telegram: a mensagem chegou?</b></p>
+    <details><summary>❌ Não chegou</summary><div class="small">
+      • Confira se você está olhando o grupo certo (${esc(TG.chat ? TG.chat.title : '')}).<br>• Verifique a internet deste celular.<br>
+      • Volte um passo e escolha o grupo de novo.<br></div>
+      <button class="btn btn-2 btn-sm" data-act="tgSendTest">📨 Enviar o teste de novo</button></details>`;
+  $('#tgBody').innerHTML = h; $('#mTg .box').scrollTop = 0;
+  clearInterval(TG.poll); TG.poll = null;
+  if (st === 2 && !TG.chat) { tgSearch(); TG.poll = setInterval(tgSearch, 4000); setTimeout(() => { clearInterval(TG.poll); TG.poll = null; }, 180000); }
+  if (st === 3 && !TG.tested) tgSendTest();
+}
+function tgFoundHtml() {
+  if (TG.chat) return `✅ Grupo encontrado: <b>${esc(TG.chat.title)}</b>` + (TG.groups.length > 1 ? `<div class="hint">Não é esse? Escolha outro:</div>` + TG.groups.filter(g => g.id !== TG.chat.id).map(g => `<button class="opt" data-act="tgPick" data-id="${g.id}">${esc(g.title)}</button>`).join('') : '');
+  if (TG.groups.length > 1) return `Encontrei mais de um grupo. Toque no grupo da família:` + TG.groups.map(g => `<button class="opt" data-act="tgPick" data-id="${g.id}">${esc(g.title)}</button>`).join('');
+  return '⏳ Procurando o grupo... (pode levar alguns segundos depois de adicionar o robô)';
+}
+async function tgSearch() {
+  if (!TG.token) return;
+  try {
+    const ups = await tgApi('getUpdates', { allowed_updates: ['message', 'my_chat_member'] }, TG.token);
+    const last = {};
+    for (const u of ups) {
+      const mc = u.my_chat_member, msg = u.message, chat = (mc || msg || {}).chat;
+      if (!chat || (chat.type !== 'group' && chat.type !== 'supergroup')) continue;
+      if (msg && msg.migrate_to_chat_id) { delete last[chat.id]; continue; }
+      const status = mc ? mc.new_chat_member.status : 'member';
+      last[chat.id] = { id: String(chat.id), title: chat.title, in: !['left', 'kicked'].includes(status) };
+    }
+    TG.groups = Object.values(last).filter(g => g.in);
+    if (!TG.chat && TG.groups.length === 1) { TG.chat = TG.groups[0]; speak(`Encontrei o grupo ${TG.chat.title}!`, false); }
+    if (TG.step === 2) { const f = $('#tgFound'); if (f) f.innerHTML = tgFoundHtml(); const n = $('#tgNextBtn'); n.disabled = !TG.chat; n.style.opacity = n.disabled ? .45 : 1; }
+    if (TG.chat) { clearInterval(TG.poll); TG.poll = null; }
+  } catch (e) { const f = $('#tgFound'); if (f && !TG.chat) f.textContent = '⚠️ Não consegui falar com o Telegram: ' + (navigator.onLine ? e.message : 'sem internet'); }
+}
+async function tgSendTest() {
+  const info = () => $('#tgTestInfo');
+  try {
+    await tgApi('sendMessage', { chat_id: TG.chat.id, text: `✅ Agenda Médica de ${cfg().patientName} conectada!\n\nA partir de agora, os avisos de remédios, medidas de pressão e glicose e consultas vão chegar aqui.\n\n🔔 Alertas importantes chegam com som. Avisos comuns chegam sem som.` }, TG.token);
+    TG.tested = true; if (info()) info().textContent = '✅ Mensagem enviada.';
+  } catch (e) {
+    if (e.params && e.params.migrate_to_chat_id) { TG.chat.id = String(e.params.migrate_to_chat_id); return tgSendTest(); }
+    if (info()) info().textContent = '❌ Não consegui enviar: ' + (e.code === 403 ? 'o robô não está no grupo.' : e.message);
+  }
+}
+function tgFinish() {
+  applyTg({ k: TG.token, c: TG.chat.id, n: TG.chat.title, b: TG.bot.username });
+  if (sheetReady()) enqueue('cfgTelegram', tgPayload());
+  closeModal('mTg'); toast('📣 Telegram ligado ao grupo ' + TG.chat.title);
+  speak('Pronto! Os avisos agora vão para o grupo da família no Telegram.');
+  if ($('#wizard').classList.contains('open')) renderWizard();
+  if ($('#mCfg').classList.contains('open')) renderTgStatus();
+}
+function renderTgStatus() {
+  const el = $('#tgStatus'); if (!el) return;
+  el.innerHTML = tgReady() ? `✅ Ligado ao grupo <b>${esc(cfg().tgChatTitle)}</b>${cfg().tgBot ? ` pelo robô @${esc(cfg().tgBot)}` : ''}.${state.tgQueue.length ? ` ⏳ ${state.tgQueue.length} aguardando internet.` : ''}${tgError ? `<br>⚠️ ${esc(tgError)}` : ''}`
+    : 'Ainda não configurado. Com o Telegram, o botão “Avisar a família” envia sozinho no grupo, sem abrir nada.';
+  $('#tgTestBtn').style.display = $('#tgOffBtn').style.display = tgReady() ? '' : 'none';
+}
+Object.assign(ACT, {
+  tgOpen: () => openTg(),
+  tgClose: () => { clearInterval(TG.poll); closeModal('mTg'); },
+  tgCopy: txt => { copyText(txt); toast('📋 Copiado: ' + txt); },
+  tgNewUser: () => { TG.botUser = suggestBotUser(); renderTg(); },
+  tgCheck: async () => {
+    const raw = ($('#tgTok').value || '').trim(), m = raw.match(/\d{6,}:[A-Za-z0-9_-]{30,}/), info = $('#tgTokInfo');
+    if (!m) { info.textContent = '❌ Isso não parece um token. Ele tem números, dois-pontos e letras, assim: 123456789:AAHk...'; return; }
+    info.textContent = '⏳ Verificando...';
+    try { TG.bot = await tgApi('getMe', {}, m[0]); TG.token = m[0]; renderTg(); speak(`Robô ${TG.bot.first_name} pronto!`, false); }
+    catch (e) { TG.bot = null; info.textContent = e.code === 401 ? '❌ Token não aceito. Copie de novo a mensagem do BotFather.' : '❌ Não consegui verificar: ' + (navigator.onLine ? e.message : 'sem internet'); }
+  },
+  tgSearch: () => tgSearch(),
+  tgPick: id => { TG.chat = TG.groups.find(g => g.id === id) || TG.chat; renderTg(); },
+  tgSendTest: () => tgSendTest(),
+  tgNext: () => { if (TG.step === 3) return tgFinish(); if ($('#tgNextBtn').disabled) return; TG.step++; renderTg(); },
+  tgBack: () => { TG.step = Math.max(0, TG.step - 1); if (TG.step < 3) TG.tested = false; renderTg(); },
+  tgTest: async () => { try { await tgApi('sendMessage', { chat_id: cfg().tgChat, text: `📨 Teste da Agenda Médica de ${cfg().patientName}: tudo funcionando!` }); toast('✅ Teste enviado ao grupo'); } catch (e) { toast('❌ ' + e.message); } },
+  tgOff: () => { if (!confirm('Desligar o Telegram neste celular? O robô e o grupo continuam existindo.')) return; const c = cfg(); c.tgToken = c.tgChat = c.tgChatTitle = c.tgBot = ''; state.tgQueue = []; save(); if (sheetReady()) enqueue('cfgTelegram', { id: 'telegram', k: '', c: '' }); renderTgStatus(); }
+});
+
 /* ---------- link de conexão (#conectar=...) vindo da planilha ---------- */
 function decodeConnect(str) {
   try {
@@ -1455,13 +1659,14 @@ function decodeConnect(str) {
 function applyConnect(j) {
   const c = cfg(); c.sheetUrl = j.u; c.sheetToken = j.t;
   if (j.n) c.patientName = j.n; if (j.g) c.groupName = j.g; if (j.l) c.groupLink = j.l;
+  if (j.tg && j.tg.k && j.tg.c) applyTg(j.tg);
   c.sendMode = 'automatico'; save();
 }
 const pendingConnect = decodeConnect(location.hash);
 if (pendingConnect) history.replaceState(null, '', location.pathname + location.search);
 
 /* ---------- assistente de configuração inicial ---------- */
-const WZ = { step: 0, mode: null, sample: 'vazio', conn: '', steps: ['inicio', 'quem', 'leitura', 'planilha', 'remedios', 'permissoes', 'pronto'] };
+const WZ = { step: 0, mode: null, sample: 'vazio', conn: '', steps: ['inicio', 'quem', 'leitura', 'planilha', 'familia', 'remedios', 'permissoes', 'pronto'] };
 function openWizard() { WZ.step = 0; WZ.mode = sheetReady() ? 'link' : null; $('#wizard').classList.add('open'); renderWizard(); }
 function renderWizard() {
   const c = cfg(), st = WZ.steps[WZ.step], n = WZ.steps.length;
@@ -1495,10 +1700,19 @@ function renderWizard() {
          <a class="btn btn-ok btn-wide" href="https://docs.google.com/spreadsheets/d/${MODELO_PLANILHA_ID}/copy" target="_blank" rel="noopener">📊 Criar a planilha agora</a>`
       : `A planilha-modelo ainda não foi publicada. Siga o guia de instalação (Parte 2) ou peça o link de conexão a quem administra o app.`}
       <div class="hint">Você pode continuar o assistente e ligar a planilha depois em ⚙️ Ajustes.</div></div>` : ''}
-    <button class="opt ${WZ.mode === 'pular' ? 'sel' : ''}" data-act="wzMode" data-id="pular"><b>⏭️ Usar só neste celular, por enquanto</b>Tudo fica salvo aqui. Dá para ligar depois.</button>
-    <fieldset style="margin-top:10px"><legend>👨‍👩‍👧 Grupo da família no WhatsApp (opcional)</legend>
+    <button class="opt ${WZ.mode === 'pular' ? 'sel' : ''}" data-act="wzMode" data-id="pular"><b>⏭️ Usar só neste celular, por enquanto</b>Tudo fica salvo aqui. Dá para ligar depois.</button>`;
+  if (st === 'familia') h = `${step}<h2>📣 Avisar a família</h2>
+    <p class="muted">Quando ${esc(firstName() || 'ela')} tocar em <b>“Avisar a família”</b>, ou quando houver um alerta, para onde vai a mensagem?</p>
+    ${tgReady() ? `<div class="banner b-info">✅ <b>Telegram ligado</b> ao grupo <b>${esc(c.tgChatTitle)}</b>. As mensagens vão direto para lá, sozinhas.</div>
+       <div class="acts"><button class="btn btn-2 btn-sm" data-act="tgTest">📨 Enviar teste</button><button class="btn btn-2 btn-sm" data-act="tgOpen">🔁 Refazer</button></div>`
+    : `<div class="card"><b style="font-size:1.15rem">📣 Telegram (recomendado)</b>
+        <div class="small" style="margin:6px 0 10px">Envia <b>sozinho</b> no grupo da família, grátis. Cada filho recebe notificação. Leva uns 10 minutos e o app explica cada passo.</div>
+        <button class="btn btn-ok btn-wide" data-act="tgOpen">📣 Configurar o grupo no Telegram (passo a passo)</button>
+        <div class="hint">Pode deixar para depois: ⚙️ Ajustes → Grupo da família no Telegram.</div></div>`}
+    <details class="card" ${tgReady() ? '' : 'open'}><summary>💬 WhatsApp ${tgReady() ? '(reserva)' : '(sem Telegram)'}</summary>
+      <div class="small muted" style="margin-bottom:8px">Sem o Telegram, o botão abre o WhatsApp com a mensagem pronta e você escolhe o grupo (2 toques).</div>
       <div class="fg"><label>Nome do grupo</label><input class="fc" id="wzGroup" value="${esc(c.groupName)}" /></div>
-      <div class="fg" style="margin:0"><label>Link de convite do grupo</label><input class="fc" id="wzGroupLink" value="${esc(c.groupLink)}" inputmode="url" placeholder="https://chat.whatsapp.com/..." /></div></fieldset>`;
+      <div class="fg" style="margin:0"><label>Link de convite do grupo (opcional)</label><input class="fc" id="wzGroupLink" value="${esc(c.groupLink)}" inputmode="url" placeholder="https://chat.whatsapp.com/..." /></div></details>`;
   if (st === 'remedios') h = `${step}<h2>💊 Como quer começar?</h2>
     <button class="opt ${WZ.sample === 'vazio' ? 'sel' : ''}" data-act="wzSample" data-id="vazio"><b>✨ Começar do zero (recomendado)</b>${sheetReady() ? 'Os remédios e consultas cadastrados na planilha aparecem sozinhos.' : 'Depois toque em “➕ Remédio” para cadastrar.'}</button>
     <button class="opt ${WZ.sample === 'exemplo' ? 'sel' : ''}" data-act="wzSample" data-id="exemplo"><b>🧪 Ver com exemplos</b>Mostra remédios e consultas de mentira para conhecer o app. Apague depois em ⚙️ Ajustes.</button>`;
@@ -1513,7 +1727,7 @@ function renderWizard() {
     <div class="hint">O alarme com a tela bloqueada é criado depois, no botão ⏰ Alarme de cada remédio.</div>`;
   if (st === 'pronto') h = `<div style="text-align:center;font-size:4rem;margin-top:20px">🎉</div><h2 style="text-align:center">Tudo pronto, ${esc(firstName() || '')}!</h2>
     <div class="card"><div>👤 ${esc(c.patientName)}</div><div>🔤 Letra: ${({ 1: 'normal', 1.15: 'grande', 1.3: 'muito grande', 1.45: 'enorme' })[c.fontScale] || 'normal'}${c.contrast ? ' • alto contraste' : ''}</div>
-      <div>${sheetReady() ? '📊 Ligado à planilha da família' : '📱 Usando só neste celular'}</div><div>${c.groupLink ? '👨‍👩‍👧 Grupo: ' + esc(c.groupName) : '👨‍👩‍👧 Grupo do WhatsApp: não informado'}</div></div>
+      <div>${sheetReady() ? '📊 Ligado à planilha da família' : '📱 Usando só neste celular'}</div><div>${tgReady() ? '📣 Avisos no Telegram: ' + esc(c.tgChatTitle) : c.groupLink ? '💬 Avisos pelo WhatsApp: ' + esc(c.groupName) : '💬 Avisos: pelo WhatsApp, escolhendo o grupo'}</div></div>
     <p class="muted">Próximo passo: cadastrar os remédios (➕ Remédio) e tocar em ⏰ Alarme em cada um.</p>`;
   $('#wzBody').innerHTML = h; $('#wizard').scrollTop = 0;
 }
@@ -1523,7 +1737,7 @@ async function wzCollect() {
     const n = $('#wzName').value.trim(); if (!n) { alert('Escreva o nome de quem vai usar.'); return false; } c.patientName = n;
     const ph = $('#wzPhoto').files[0]; if (ph) { try { await IDB.put('patient', await compressImage(ph, 400, 0.8)); } catch (e) {} }
   }
-  if (st === 'planilha') { c.groupName = $('#wzGroup').value.trim() || c.groupName; c.groupLink = $('#wzGroupLink').value.trim(); }
+  if (st === 'familia' && $('#wzGroup')) { c.groupName = $('#wzGroup').value.trim() || c.groupName; c.groupLink = $('#wzGroupLink').value.trim(); }
   save(); return true;
 }
 async function wzConnect() {
@@ -1560,13 +1774,13 @@ Object.assign(ACT, {
 });
 
 /* ---------- conexão, instalação e ciclo de vida ---------- */
-window.addEventListener('online', () => { renderStatus(); flushQueue(); pullSheet(); });
+window.addEventListener('online', () => { renderStatus(); flushQueue(); flushTg(); pullSheet(); });
 window.addEventListener('offline', renderStatus);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $('#btnInstall').style.display = ''; if ($('#wizard').classList.contains('open')) renderWizard(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); checkReminders(); flushQueue(); pullSheet(); } });
 let lastMinute = -1;
 setInterval(() => { const m = nowMin(); if (m !== lastMinute) { lastMinute = m; renderToday(); renderBanners(); } checkReminders(); }, 20000);
-setInterval(() => { flushQueue(); pullSheet(); }, 10 * 60000);
+setInterval(() => { flushQueue(); flushTg(); pullSheet(); }, 10 * 60000);
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -1582,7 +1796,7 @@ else if (isIOS && !standalone && !localStorage.getItem('am_ios_tip')) {
   $('#banners').insertAdjacentHTML('afterbegin', `<div class="banner b-info">📲 Para instalar no iPhone: toque em <b>Compartilhar ⬆️</b> e depois em <b>“Adicionar à Tela de Início”</b>.</div>`);
   localStorage.setItem('am_ios_tip', '1');
 }
-setTimeout(() => { checkReminders(); flushQueue(); pullSheet(); }, 1500);
+setTimeout(() => { checkReminders(); flushQueue(); flushTg(); pullSheet(); }, 1500);
 </script>
 </body>
 </html>

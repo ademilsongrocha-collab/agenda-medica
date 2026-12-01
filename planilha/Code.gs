@@ -23,7 +23,9 @@ const PADROES = {
   NOME_PACIENTE: 'Dona Maria Rocha',
   NTFY_SERVIDOR: 'https://ntfy.sh',
   NTFY_TOPICO: '',                 // gerado no configurar()
-  TELEGRAM_BOT_TOKEN: '',          // opcional
+  TELEGRAM_BOT_TOKEN: '',          // token do robô criado no @BotFather
+  TELEGRAM_GRUPO: '',              // ID do grupo (número negativo) — preenchido pelo menu
+  TELEGRAM_GRUPO_RECEBE: 'Tudo',   // Tudo | Só alertas | Só boletim
   WHATSAPP_PROVEDOR: 'nenhum',     // nenhum | evolution | zapi
   WHATSAPP_GRUPO: '120363294817592841@g.us',
   EVOLUTION_URL: '', EVOLUTION_INSTANCIA: '', EVOLUTION_APIKEY: '',
@@ -48,7 +50,8 @@ function onOpen() {
     .addItem('Ver código de acesso', 'mostrarAcesso')
     .addSeparator()
     .addItem('Testar aviso para a família', 'testarAvisos')
-    .addItem('Descobrir ID do Telegram dos filhos', 'descobrirTelegram')
+    .addItem('Conectar grupo do Telegram', 'descobrirTelegram')
+    .addItem('Descobrir ID do grupo do WhatsApp (API)', 'descobrirGrupoWhatsApp')
     .addItem('Enviar boletim de hoje agora', 'boletimDiario')
     .addItem('Conferir remédios agora', 'verificar')
     .addItem('Refazer lembretes na Google Agenda', 'refazerAgenda')
@@ -159,6 +162,7 @@ function conectarCelular() {
     app = r.getResponseText().trim(); props.setProperty('APP_URL', app);
   }
   const dados = { u: web, t: p.TOKEN, n: p.NOME_PACIENTE };
+  if (p.TELEGRAM_BOT_TOKEN && p.TELEGRAM_GRUPO) dados.tg = { k: p.TELEGRAM_BOT_TOKEN, c: p.TELEGRAM_GRUPO, n: p.TELEGRAM_GRUPO_NOME || '', b: p.TELEGRAM_BOT_USER || '' };
   const link = app.replace(/#.*$/, '') + '#conectar=' + Utilities.base64EncodeWebSafe(JSON.stringify(dados), Utilities.Charset.UTF_8);
   const t = HtmlService.createTemplate(`<div style="font-family:Arial;font-size:15px;text-align:center">
     <p><b>Abra este link no celular de <?= nome ?></b> (Chrome no Android, Safari no iPhone).<br>O app abre já configurado e ligado a esta planilha.</p>
@@ -231,7 +235,7 @@ function montarLeiame() {
     '• Família: cadastre cada filho. Em "Receber" escolha Tudo, Só alertas, Só boletim ou Nada.',
     '  – Notificação no celular (recomendado, grátis): instale o app "ntfy" (Android/iPhone), toque em + e assine o tópico da coluna "Tópico ntfy para assinar".',
     '  – E-mail: chega pelo Gmail (até 100 por dia na conta grátis).',
-    '  – Telegram (opcional): veja o guia de instalação.',
+    '  – Telegram: crie um grupo, adicione o robô da família e use o menu "Conectar grupo do Telegram". Grátis e oficial.',
     '• Alertas automáticos: remédio não confirmado em 1 hora, medida fora do normal, remédio acabando, véspera de consulta, boletim diário.',
     '• Mantenha o tópico ntfy só entre a família: quem souber o nome do tópico consegue ler os avisos.'
   ];
@@ -263,7 +267,7 @@ function doPost(e) {
     const req = JSON.parse(e.postData.contents || '{}'), p = P();
     if (!p.TOKEN || req.token !== p.TOKEN) return saida({ ok: false, error: 'código de acesso inválido' });
     if (req.action === 'ping') return saida({ ok: true, paciente: p.NOME_PACIENTE });
-    if (req.action === 'pull') return saida({ ok: true, meds: lerMeds(), appts: lerConsultas() });
+    if (req.action === 'pull') return saida({ ok: true, meds: lerMeds(), appts: lerConsultas(), telegram: p.TELEGRAM_BOT_TOKEN && p.TELEGRAM_GRUPO ? { k: p.TELEGRAM_BOT_TOKEN, c: p.TELEGRAM_GRUPO, n: p.TELEGRAM_GRUPO_NOME || '', b: p.TELEGRAM_BOT_USER || '' } : null });
     if (req.action === 'push') {
       const done = [];
       for (const it of (req.items || [])) {
@@ -287,6 +291,12 @@ function tratarItem(it) {
   if (it.type === 'vitalDel') return apagarPorId(ABA.med, 10, d.id);
   if (it.type === 'med') return gravarMed(d);
   if (it.type === 'appt') return gravarConsulta(d);
+  if (it.type === 'cfgTelegram') { // configuração do Telegram feita no celular
+    const pr = PropertiesService.getScriptProperties();
+    if (d.k && d.c) pr.setProperties({ TELEGRAM_BOT_TOKEN: d.k, TELEGRAM_GRUPO: String(d.c), TELEGRAM_GRUPO_NOME: d.n || '', TELEGRAM_BOT_USER: d.b || '' });
+    else ['TELEGRAM_GRUPO', 'TELEGRAM_GRUPO_NOME'].forEach(k => pr.deleteProperty(k));
+    return;
+  }
   if (it.type === 'notify') {
     const tipo = d.level === 'urgente' ? 'urgente' : d.level === 'alerta' ? 'alerta' : d.kind === 'boletim' ? 'boletim' : 'normal';
     return avisarFamilia(d.text, tipo);
@@ -467,10 +477,14 @@ function avisarFamilia(texto, tipo) {
     try { MailApp.sendEmail({ to: emails.join(','), subject: titulo, body: limpo + '\n\n— Agenda Médica Familiar' }); canais.push(`e-mail (${emails.length})`); }
     catch (err) { erros.push('e-mail: ' + err); }
   }
-  // 3) Telegram (opcional)
-  if (p.TELEGRAM_BOT_TOKEN) for (const f of fam.filter(x => x.telegram)) {
-    try { UrlFetchApp.fetch(`https://api.telegram.org/bot${p.TELEGRAM_BOT_TOKEN}/sendMessage`, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ chat_id: f.telegram, text: titulo + '\n\n' + limpo }) }); canais.push('telegram:' + f.nome); }
-    catch (err) { erros.push('telegram ' + f.nome + ': ' + err); }
+  // 3) Telegram: grupo da família (recomendado) e/ou conversa individual com cada filho
+  if (p.TELEGRAM_BOT_TOKEN) {
+    const tg = (chat, quem) => {
+      try { telegram(p, 'sendMessage', { chat_id: chat, text: titulo + '\n\n' + limpo, disable_notification: tipo === 'normal' }); canais.push('telegram:' + quem); }
+      catch (err) { erros.push('telegram ' + quem + ': ' + err); }
+    };
+    if (p.TELEGRAM_GRUPO && quer(p.TELEGRAM_GRUPO_RECEBE || 'Tudo')) tg(p.TELEGRAM_GRUPO, 'grupo');
+    for (const f of fam.filter(x => x.telegram)) tg(f.telegram, f.nome);
   }
   // 4) Grupo de WhatsApp via API (opcional, não oficial)
   if (p.WHATSAPP_PROVEDOR && p.WHATSAPP_PROVEDOR !== 'nenhum') {
@@ -481,12 +495,38 @@ function avisarFamilia(texto, tipo) {
 function enviarWhatsApp(p, texto) {
   if (p.WHATSAPP_PROVEDOR === 'evolution') {
     UrlFetchApp.fetch(`${p.EVOLUTION_URL.replace(/\/$/, '')}/message/sendText/${encodeURIComponent(p.EVOLUTION_INSTANCIA)}`, {
-      method: 'post', contentType: 'application/json', headers: { apikey: p.EVOLUTION_APIKEY }, payload: JSON.stringify({ number: p.WHATSAPP_GRUPO, text: texto }) });
+      method: 'post', contentType: 'application/json', headers: { apikey: p.EVOLUTION_APIKEY }, payload: JSON.stringify({ number: idGrupoEvolution(p.WHATSAPP_GRUPO), text: texto }) });
   } else if (p.WHATSAPP_PROVEDOR === 'zapi') {
     UrlFetchApp.fetch(`https://api.z-api.io/instances/${p.ZAPI_INSTANCIA}/token/${p.ZAPI_TOKEN}/send-text`, {
-      method: 'post', contentType: 'application/json', headers: { 'Client-Token': p.ZAPI_CLIENT_TOKEN }, payload: JSON.stringify({ phone: p.WHATSAPP_GRUPO.replace('@g.us', ''), message: texto }) });
+      method: 'post', contentType: 'application/json', headers: { 'Client-Token': p.ZAPI_CLIENT_TOKEN }, payload: JSON.stringify({ phone: idGrupoZapi(p.WHATSAPP_GRUPO), message: texto }) });
   }
 }
+// Z-API usa o formato 120363...-group; Evolution usa 120363...@g.us. Aceita qualquer um dos dois na propriedade.
+function idGrupoZapi(id) { return String(id).trim().replace(/@g\.us$/, '').replace(/-group$/, '') + '-group'; }
+function idGrupoEvolution(id) { return String(id).trim().replace(/-group$/, '').replace(/@g\.us$/, '') + '@g.us'; }
+
+/** Lista os grupos em que o número conectado à API participa, para copiar o ID certo para WHATSAPP_GRUPO. */
+function descobrirGrupoWhatsApp() {
+  const p = P(), ui = SpreadsheetApp.getUi(); let grupos = [];
+  try {
+    if (p.WHATSAPP_PROVEDOR === 'evolution') {
+      const r = UrlFetchApp.fetch(`${p.EVOLUTION_URL.replace(/\/$/, '')}/group/fetchAllGroups/${encodeURIComponent(p.EVOLUTION_INSTANCIA)}?getParticipants=false`, { headers: { apikey: p.EVOLUTION_APIKEY } });
+      grupos = JSON.parse(r.getContentText()).map(g => ({ nome: g.subject, id: g.id }));
+    } else if (p.WHATSAPP_PROVEDOR === 'zapi') {
+      const r = UrlFetchApp.fetch(`https://api.z-api.io/instances/${p.ZAPI_INSTANCIA}/token/${p.ZAPI_TOKEN}/chats?page=1&pageSize=200`, { headers: { 'Client-Token': p.ZAPI_CLIENT_TOKEN } });
+      grupos = JSON.parse(r.getContentText()).filter(c => c.isGroup || /-group$/.test(c.phone || '')).map(c => ({ nome: c.name, id: c.phone }));
+    } else { ui.alert('Primeiro preencha WHATSAPP_PROVEDOR (evolution ou zapi) e as chaves nas Propriedades do script.'); return; }
+  } catch (err) { ui.alert('Não consegui listar os grupos: ' + err + '\nConfira se o número está conectado (QR Code lido) e as chaves.'); return; }
+  if (!grupos.length) { ui.alert('Nenhum grupo encontrado. O número da API precisa ter sido adicionado ao grupo da família.'); return; }
+  const lista = grupos.slice(0, 40).map((g, i) => `${i + 1}. ${g.nome || '(sem nome)'}`).join('\n');
+  const r = ui.prompt('Grupos encontrados', lista + '\n\nDigite o NÚMERO do grupo da família:', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const g = grupos[Number(r.getResponseText().trim()) - 1]; if (!g) { ui.alert('Número inválido.'); return; }
+  PropertiesService.getScriptProperties().setProperty('WHATSAPP_GRUPO', g.id);
+  avisarFamilia(`✅ Agenda Médica de ${p.NOME_PACIENTE} conectada a este grupo. Os avisos vão chegar por aqui.`, 'normal');
+  ui.alert(`Pronto! Grupo "${g.nome}" configurado e mensagem de teste enviada.`);
+}
+
 function familia() {
   const sh = folha(ABA.fam), n = sh.getLastRow() - 1; if (n < 1) return [];
   return sh.getRange(2, 1, n, 5).getValues().filter(r => r[0] && !String(r[0]).startsWith('(')).map(r => ({ nome: String(r[0]), receber: String(r[2] || 'Tudo'), email: String(r[3]).trim(), telegram: String(r[4]).trim() }));
@@ -499,12 +539,37 @@ function testarAvisos() {
   avisarFamilia(`Teste da Agenda Médica de ${P().NOME_PACIENTE}. Se você recebeu, está tudo certo! 👍`, 'urgente');
   SpreadsheetApp.getUi().alert('Teste enviado. Confira a aba "Avisos" para ver por quais canais saiu e se houve erro.');
 }
+function telegram(p, metodo, dados) {
+  const r = UrlFetchApp.fetch(`https://api.telegram.org/bot${p.TELEGRAM_BOT_TOKEN}/${metodo}`, { method: 'post', contentType: 'application/json', payload: JSON.stringify(dados || {}), muteHttpExceptions: true });
+  const j = JSON.parse(r.getContentText()); if (!j.ok) throw new Error(j.description || 'erro no Telegram'); return j.result;
+}
+/** Acha o grupo onde o robô foi adicionado (e conversas individuais) e salva o ID do grupo escolhido. */
 function descobrirTelegram() {
-  const p = P(); if (!p.TELEGRAM_BOT_TOKEN) { SpreadsheetApp.getUi().alert('Primeiro crie o robô no @BotFather e coloque o token em TELEGRAM_BOT_TOKEN (Propriedades do script).'); return; }
-  const j = JSON.parse(UrlFetchApp.fetch(`https://api.telegram.org/bot${p.TELEGRAM_BOT_TOKEN}/getUpdates`).getContentText());
-  const vistos = {}; (j.result || []).forEach(u => { const c = (u.message || {}).chat; if (c) vistos[c.id] = [c.first_name, c.last_name].filter(Boolean).join(' '); });
-  const txt = Object.keys(vistos).map(id => `${vistos[id]}: ${id}`).join('\n');
-  SpreadsheetApp.getUi().alert(txt ? 'Copie o número de cada filho para a coluna "Telegram (ID)":\n\n' + txt : 'Ninguém mandou mensagem ao robô ainda. Peça para cada filho abrir o robô no Telegram e tocar em Iniciar.');
+  const ui = SpreadsheetApp.getUi(), props = PropertiesService.getScriptProperties(); let p = P();
+  if (!p.TELEGRAM_BOT_TOKEN) {
+    const r = ui.prompt('Token do robô', 'Cole o token que o @BotFather entregou (parece 123456789:AAH...):', ui.ButtonSet.OK_CANCEL);
+    if (r.getSelectedButton() !== ui.Button.OK || !r.getResponseText().trim()) return;
+    props.setProperty('TELEGRAM_BOT_TOKEN', r.getResponseText().trim()); p = P();
+  }
+  let bot, ups;
+  try { bot = telegram(p, 'getMe'); ups = telegram(p, 'getUpdates', { allowed_updates: ['message', 'my_chat_member'] }); }
+  catch (err) { ui.alert('Token inválido ou sem internet: ' + err); return; }
+  const chats = {};
+  ups.forEach(u => { const c = (u.message || u.my_chat_member || {}).chat; if (c) chats[c.id] = c; });
+  const lista = Object.values(chats);
+  const grupos = lista.filter(c => c.type === 'group' || c.type === 'supergroup'), pessoas = lista.filter(c => c.type === 'private');
+  if (!grupos.length) {
+    ui.alert(`Ainda não vi nenhum grupo.\n\n1. Adicione o robô @${bot.username} ao grupo da família (no celular, abra https://t.me/${bot.username}?startgroup=agenda).\n2. No grupo, envie a mensagem: /start@${bot.username}\n3. Volte aqui e rode este menu de novo.` +
+      (pessoas.length ? `\n\nConversas individuais encontradas (coluna "Telegram (ID)" da aba Familia):\n` + pessoas.map(c => `${[c.first_name, c.last_name].filter(Boolean).join(' ')}: ${c.id}`).join('\n') : ''));
+    return;
+  }
+  const r = ui.prompt('Grupos do Telegram', grupos.map((g, i) => `${i + 1}. ${g.title}`).join('\n') + '\n\nDigite o NÚMERO do grupo da família:', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const g = grupos[Number(r.getResponseText().trim()) - 1]; if (!g) { ui.alert('Número inválido.'); return; }
+  props.setProperties({ TELEGRAM_GRUPO: String(g.id), TELEGRAM_GRUPO_NOME: g.title || '', TELEGRAM_BOT_USER: bot.username || '' });
+  telegram(P(), 'sendMessage', { chat_id: g.id, text: `✅ Agenda Médica de ${p.NOME_PACIENTE} conectada!\nOs avisos de remédios, medidas e consultas vão chegar aqui.` });
+  ui.alert(`Pronto! Grupo "${g.title}" conectado. Confira a mensagem de teste no Telegram.\nO celular da paciente recebe esta configuração sozinho na próxima sincronização (ou pelo link de "Conectar celular").` +
+    (pessoas.length ? `\n\n(Conversas individuais, se quiser usar na aba Familia:\n` + pessoas.map(c => `${c.first_name || ''}: ${c.id}`).join('\n') + ')' : ''));
 }
 
 /* ===================== GOOGLE AGENDA ===================== */
