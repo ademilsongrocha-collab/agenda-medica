@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<!-- Zoom com os dedos LIBERADO de propósito: essencial para baixa visão -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0f766e" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Agenda Médica" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<title>Agenda Médica Familiar</title>
+<style>
+:root{
+  --fs:1;
+  --bg:#f0fdf4; --card:#ffffff; --head:#0f766e; --text:#0f172a; --muted:#475569; --line:#cbd5e1;
+  --pri:#0f766e; --pri-soft:#ccfbf1; --ok:#15803d; --ok-txt:#fff; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --btn2:#f1f5f9; --btn2-txt:#1e293b; --shadow:0 4px 10px rgba(0,0,0,.06);
+}
+body.hc{
+  --bg:#000; --card:#0a0a0a; --head:#000; --text:#ffff00; --muted:#fde047; --line:#ffff00;
+  --pri:#ffff00; --pri-soft:#000; --ok:#ffff00; --ok-txt:#000; --warn:#ffff00; --warn-soft:#000; --bad:#ffff00; --bad-soft:#000;
+  --btn2:#000; --btn2-txt:#ffff00; --shadow:none;
+}
+html{font-size:calc(18px * var(--fs))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4;
+  padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+button,select,input{font:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Status */
+.status{display:flex;justify-content:space-between;gap:8px;align-items:center;background:#065f46;color:#fff;font-weight:700;font-size:.78rem;
+  padding:calc(6px + env(safe-area-inset-top)) 14px 6px}
+.status.off{background:#b45309}
+body.hc .status{background:#000;color:#ff0;border-bottom:2px solid #ff0}
+.pill{background:#fff;color:#065f46;border-radius:20px;padding:2px 10px;white-space:nowrap}
+.status.off .pill{color:#b45309}
+body.hc .pill{background:#ff0;color:#000}
+
+header{background:var(--head);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+body.hc header{color:#ff0;border-bottom:3px solid #ff0}
+header h1{margin:0;font-size:1.15rem}
+.hbtns{display:flex;gap:6px}
+.hbtn{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:12px;min-height:48px;min-width:48px;padding:6px 10px;font-weight:700;cursor:pointer}
+body.hc .hbtn{background:#ff0;color:#000;border:none}
+
+nav.tabs{position:sticky;top:0;z-index:40;background:var(--card);border-bottom:2px solid var(--line);display:flex;gap:6px;padding:8px}
+.tab{flex:1;min-height:56px;border:2px solid var(--line);background:transparent;color:var(--muted);border-radius:14px;font-weight:800;font-size:.85rem;cursor:pointer;padding:4px}
+.tab[aria-selected="true"]{background:var(--pri-soft);color:var(--pri);border-color:var(--pri)}
+body.hc .tab[aria-selected="true"]{background:#ff0;color:#000}
+
+main{max-width:860px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+h2{font-size:1.25rem;margin:18px 4px 10px}
+h3{margin:0}
+
+.btn{border:none;border-radius:14px;min-height:56px;padding:10px 16px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn:active{transform:scale(.97)}
+.btn-ok{background:var(--ok);color:var(--ok-txt);font-size:1.15rem;box-shadow:0 4px 10px rgba(21,128,61,.25)}
+.btn-pri{background:var(--pri);color:#fff}
+body.hc .btn-pri{color:#000}
+.btn-2{background:var(--btn2);color:var(--btn2-txt);border:2px solid var(--line)}
+.btn-bad{background:var(--bad);color:#fff}
+body.hc .btn-bad{color:#000}
+.btn-wide{width:100%}
+.btn-sm{min-height:48px;padding:8px 12px;font-size:.9rem}
+
+.patient{display:flex;gap:12px;align-items:center}
+.avatar{width:68px;height:68px;border-radius:50%;background:var(--pri-soft);border:3px solid var(--pri);display:flex;align-items:center;justify-content:center;font-size:2rem;overflow:hidden;flex-shrink:0}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.voice{width:100%;margin-top:12px;min-height:72px;border-radius:40px;font-size:1.25rem;background:var(--pri);color:#fff;border:none;font-weight:900;cursor:pointer}
+body.hc .voice{color:#000}
+.voice.on{background:#b91c1c;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.03)}}
+.feedback{border-left:6px solid var(--pri);background:var(--card);padding:12px 14px;border-radius:10px;font-weight:700;margin-bottom:12px}
+
+.banner{border-radius:14px;padding:12px 14px;margin-bottom:12px;font-weight:700;border:2px solid}
+.b-warn{background:var(--warn-soft);border-color:var(--warn);color:var(--text)}
+.b-bad{background:var(--bad-soft);border-color:var(--bad)}
+.b-info{background:var(--pri-soft);border-color:var(--pri)}
+
+.slot-h{display:flex;justify-content:space-between;align-items:center;margin:16px 4px 8px;gap:8px;flex-wrap:wrap}
+.slot-h .t{font-size:1.35rem;font-weight:900;color:var(--pri)}
+.med{border-left-width:10px}
+.med.st-tomado{border-left-color:var(--ok)}
+.med.st-atrasado{border-left-color:var(--bad)}
+.med.st-agora{border-left-color:var(--warn)}
+.med-name{font-size:1.35rem;font-weight:900;margin:4px 0}
+.tag{display:inline-block;border-radius:8px;padding:2px 9px;font-size:.78rem;font-weight:800;background:var(--pri-soft);color:var(--pri);margin:0 4px 4px 0}
+body.hc .tag{background:#ff0;color:#000}
+.tag-ok{background:#dcfce7;color:#166534}.tag-bad{background:var(--bad-soft);color:var(--bad)}.tag-warn{background:var(--warn-soft);color:var(--warn)}
+body.hc .tag-ok,body.hc .tag-bad,body.hc .tag-warn{background:#ff0;color:#000}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.acts .btn-ok{flex:1 1 200px}
+.prep{background:var(--warn-soft);border:2px solid var(--warn);border-radius:10px;padding:8px 10px;margin-top:8px;font-weight:700}
+
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.big{font-size:2.3rem;font-weight:900;margin:4px 0}
+.lv-normal{color:var(--ok);font-weight:800}.lv-alerta{color:var(--warn);font-weight:800}.lv-urgente{color:var(--bad);font-weight:900}
+.list-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.list-row:last-child{border-bottom:none}
+svg.chart{width:100%;height:auto;display:block}
+details summary{cursor:pointer;font-weight:800;padding:10px 4px;min-height:48px}
+
+/* Barra inferior */
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:45;background:var(--card);border-top:2px solid var(--line);display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.bottom .btn{flex:1}
+
+/* Modais */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:flex-end;justify-content:center;z-index:999;padding:10px}
+.modal.open{display:flex}
+@media(min-width:640px){.modal{align-items:center}}
+.box{background:var(--card);color:var(--text);border:2px solid var(--line);border-radius:20px;width:100%;max-width:600px;max-height:92vh;overflow:auto;padding:18px}
+.box-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.box-h h3{font-size:1.25rem;color:var(--pri)}
+.x{background:none;border:none;color:var(--text);font-size:1.7rem;min-width:48px;min-height:48px;cursor:pointer}
+.fg{margin-bottom:12px}
+.fg label{display:block;font-weight:800;margin-bottom:5px}
+.fc{width:100%;min-height:52px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--text);font-size:1.05rem}
+.hint{font-size:.82rem;color:var(--muted);margin-top:4px}
+.times{display:flex;flex-direction:column;gap:6px}
+.times .row{flex-wrap:nowrap}
+.check{display:flex;gap:10px;align-items:center;font-weight:700;min-height:48px}
+.check input{width:28px;height:28px}
+fieldset{border:2px solid var(--line);border-radius:14px;padding:12px;margin:0 0 14px}
+legend{font-weight:900;padding:0 6px}
+pre.preview{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:.85rem;max-height:180px;overflow:auto}
+
+.viewport{position:relative;overflow:auto;border:2px solid var(--line);border-radius:12px;background:#fffdf7;max-height:60vh;touch-action:pan-x pan-y pinch-zoom}
+.viewport.marking{touch-action:none;cursor:crosshair}
+.paper{position:relative;width:100%}
+.paper img{width:100%;display:block;user-select:none;-webkit-user-drag:none}
+.hl{position:absolute;border:4px solid #eab308;background:rgba(250,204,21,.32);box-shadow:0 0 14px rgba(234,179,8,.9);border-radius:6px;pointer-events:none}
+
+.alarm .box{border:4px solid var(--warn)}
+.alarm-title{font-size:1.6rem;font-weight:900;text-align:center;margin:6px 0 10px}
+/* Assistente inicial */
+#wizard{position:fixed;inset:0;z-index:1500;background:var(--bg);overflow:auto;display:none}
+#wizard.open{display:block}
+.wz{max-width:620px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom))}
+.wz-prog{display:flex;gap:6px;margin:6px 0 14px}.wz-prog span{flex:1;height:8px;border-radius:8px;background:var(--line)}.wz-prog span.on{background:var(--pri)}
+.wz h2{font-size:1.5rem;margin:6px 0 4px}
+.wz-nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--line);display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:1501}
+.wz-nav .btn{flex:1}
+.opt{display:block;width:100%;text-align:left;background:var(--card);color:var(--text);border:3px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;cursor:pointer;font-weight:700}
+.opt.sel{border-color:var(--pri);background:var(--pri-soft)}
+.opt b{display:block;font-size:1.1rem}
+.fsbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f172a;color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;z-index:1200;max-width:92vw;display:none}
+body.hc .toast{background:#ff0;color:#000}
+</style>
+</head>
+<body>
+
+<div id="status" class="status" role="status" aria-live="polite">
+  <span id="statusTxt">🟢 Com internet</span>
+  <span id="syncPill" class="pill" style="display:none"></span>
+</div>
+
+<header>
+  <div>
+    <h1>❤️ Agenda Médica</h1>
+    <div class="small" id="hdrGroup" style="opacity:.9"></div>
+  </div>
+  <div class="hbtns">
+    <button class="hbtn" data-act="fontUp" aria-label="Aumentar a letra">A+</button>
+    <button class="hbtn" data-act="contrast" aria-label="Alto contraste">👁️</button>
+    <button class="hbtn" data-act="openSettings" aria-label="Ajustes">⚙️</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" id="tab-hoje" data-act="tab" data-id="hoje" aria-selected="true">💊 Hoje</button>
+  <button class="tab" role="tab" id="tab-medidas" data-act="tab" data-id="medidas" aria-selected="false">❤️ Pressão e Glicose</button>
+  <button class="tab" role="tab" id="tab-docs" data-act="tab" data-id="docs" aria-selected="false">📂 Receitas e Exames</button>
+</nav>
+
+<main>
+  <section class="card">
+    <div class="patient">
+      <div class="avatar" id="avatar">👵</div>
+      <div>
+        <div id="pName" style="font-size:1.35rem;font-weight:900"></div>
+        <div class="muted small" id="pToday"></div>
+      </div>
+    </div>
+    <button id="btnVoice" class="voice" data-act="voice" aria-label="Falar um comando">🎙️ Toque e fale</button>
+  </section>
+  <div id="feedback" class="feedback" style="display:none" aria-live="polite"></div>
+  <div id="banners"></div>
+
+  <!-- ABA HOJE -->
+  <section id="view-hoje">
+    <div class="row between">
+      <h2 style="margin:6px 4px">💊 Remédios de hoje</h2>
+      <div class="row">
+        <button class="btn btn-2 btn-sm" data-act="speakMeds">🔊 Ouvir</button>
+        <button class="btn btn-2 btn-sm" data-act="newMed">➕ Remédio</button>
+      </div>
+    </div>
+    <div id="dosesBox"></div>
+    <div id="inactiveBox"></div>
+
+    <div class="row between" style="margin-top:18px">
+      <h2 style="margin:6px 4px">📅 Consultas e Exames</h2>
+      <button class="btn btn-2 btn-sm" data-act="newAppt">➕ Agendar</button>
+    </div>
+    <div id="apptsBox"></div>
+  </section>
+
+  <!-- ABA MEDIDAS -->
+  <section id="view-medidas" style="display:none">
+    <div class="grid2" style="margin-bottom:12px">
+      <button class="btn btn-ok" data-act="newVital" data-id="pressao">❤️ Medir pressão</button>
+      <button class="btn btn-ok" data-act="newVital" data-id="glicose">🩸 Medir glicose</button>
+    </div>
+    <div class="grid2" id="vitalCards"></div>
+    <button class="btn btn-2 btn-wide" data-act="speakVitals" style="margin-bottom:12px">🔊 Ouvir resumo das medidas</button>
+    <div class="card" id="chartBox"></div>
+    <h2>📋 Histórico</h2>
+    <div class="card" id="vitalHist" style="padding:6px 14px"></div>
+  </section>
+
+  <!-- ABA DOCUMENTOS -->
+  <section id="view-docs" style="display:none">
+    <button class="btn btn-ok btn-wide" data-act="newDoc" style="margin-bottom:12px">📷 Guardar receita ou exame</button>
+    <div class="grid2" style="margin-bottom:12px">
+      <select id="fSpec" class="fc" aria-label="Filtrar por especialidade"></select>
+      <select id="fDoc" class="fc" aria-label="Filtrar por médico"></select>
+    </div>
+    <div id="docsBox"></div>
+  </section>
+</main>
+
+<div class="bottom">
+  <button class="btn btn-2" data-act="help">❓ Ajuda</button>
+  <button class="btn btn-ok" data-act="report">📲 Avisar a família</button>
+</div>
+
+<div id="toast" class="toast" role="alert"></div>
+
+<!-- ASSISTENTE DE CONFIGURAÇÃO INICIAL -->
+<div id="wizard" role="dialog" aria-modal="true" aria-label="Configuração inicial">
+  <div class="wz"><div class="wz-prog" id="wzProg"></div><div id="wzBody"></div></div>
+  <div class="wz-nav"><button class="btn btn-2" data-act="wzBack" id="wzBackBtn">⬅️ Voltar</button><button class="btn btn-ok" data-act="wzNext" id="wzNextBtn">Próximo ➡️</button></div>
+</div>
+
+<!-- ============ MODAIS ============ -->
+
+<!-- Remédio -->
+<div class="modal" id="mMed" role="dialog" aria-modal="true" aria-labelledby="mMedT">
+ <div class="box">
+  <div class="box-h"><h3 id="mMedT">Remédio</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <form id="fMed">
+   <input type="hidden" name="id" />
+   <div class="fg"><label>Nome do remédio</label><input class="fc" name="name" required placeholder="Ex.: Sinvastatina" /></div>
+   <div class="fg"><label>Dosagem</label><input class="fc" name="dose" required placeholder="Ex.: 20mg" /></div>
+   <div class="fg"><label>Horários</label><div class="times" id="timesBox"></div>
+     <button type="button" class="btn btn-2 btn-sm" data-act="addTime" style="margin-top:6px">➕ Outro horário</button></div>
+   <div class="fg"><label>Como tomar</label><input class="fc" name="instr" placeholder="Ex.: 1 comprimido após o café" /></div>
+   <div class="fg"><label>Quantos comprimidos por vez</label><input class="fc" name="perDose" type="number" min="0.25" step="0.25" value="1" inputmode="decimal" /></div>
+   <div class="fg"><label>Especialidade</label><input class="fc" name="specialty" list="dlSpec" placeholder="Ex.: Cardiologia" /></div>
+   <div class="fg"><label>Médico que receitou</label><input class="fc" name="doctor" list="dlDoc" placeholder="Ex.: Dr. Carlos Mendes" /></div>
+   <div class="fg"><label>CRM</label><input class="fc" name="crm" placeholder="Ex.: CRM-ES 1234" /></div>
+   <fieldset><legend>Estoque em casa (opcional)</legend>
+     <div class="fg"><label>Quantos comprimidos tem hoje?</label><input class="fc" name="stockCount" type="number" min="0" inputmode="numeric" />
+     <div class="hint">O app desconta sozinho a cada “Já tomei” e avisa quando faltar 7 dias.</div></div>
+     <div class="fg" style="margin:0"><label>Receita vale até</label><input class="fc" name="recipeValid" type="date" /></div>
+   </fieldset>
+   <div class="fg"><label>Foto da receita (fica guardada no celular)</label><input class="fc" name="photo" type="file" accept="image/*" /></div>
+   <label class="check" id="medActiveWrap"><input type="checkbox" name="suspended" /> Remédio suspenso pelo médico</label>
+   <button class="btn btn-ok btn-wide" type="submit">💾 Salvar remédio</button>
+   <div class="acts" id="medExtra"></div>
+  </form>
+ </div>
+</div>
+
+<!-- Consulta -->
+<div class="modal" id="mAppt" role="dialog" aria-modal="true">
+ <div class="box">
+  <div class="box-h"><h3 id="mApptT">Consulta ou exame</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <form id="fAppt">
+   <input type="hidden" name="id" />
+   <div class="fg"><label>Tipo</label><select class="fc" name="type">
+     <option>Consulta</option><option>Retorno</option><option>Exame de laboratório</option><option>Exame de imagem</option><option>Outro</option></select></div>
+   <div class="fg"><label>Descrição</label><input class="fc" name="title" required placeholder="Ex.: Hemograma e glicemia" /></div>
+   <div class="fg"><label>Especialidade</label><input class="fc" name="specialty" list="dlSpec" /></div>
+   <div class="fg"><label>Médico</label><input class="fc" name="doctor" list="dlDoc" /></div>
+   <div class="fg"><label>Data e hora</label><input class="fc" name="date" type="datetime-local" required /></div>
+   <div class="fg"><label>Local / endereço</label><input class="fc" name="location" placeholder="Ex.: Clínica Santa Lúcia - Vila Velha/ES" /></div>
+   <div class="fg"><label>Preparo (se tiver)</label><input class="fc" name="prep" placeholder="Ex.: Jejum de 12 horas" /></div>
+   <div class="fg" id="apptStatusWrap"><label>Situação</label><select class="fc" name="status"><option>Agendada</option><option>Realizada</option><option>Cancelada</option></select></div>
+   <button class="btn btn-ok btn-wide" type="submit">💾 Salvar</button>
+   <div class="acts" id="apptExtra"></div>
+  </form>
+ </div>
+</div>
+
+<!-- Medição -->
+<div class="modal" id="mVital" role="dialog" aria-modal="true">
+ <div class="box">
+  <div class="box-h"><h3 id="mVitalT">Medição</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <form id="fVital">
+   <input type="hidden" name="type" />
+   <div id="vP">
+     <div class="fg"><label>Pressão máxima (o número de cima)</label><input class="fc" name="sis" type="number" inputmode="numeric" placeholder="Ex.: 120" /></div>
+     <div class="fg"><label>Pressão mínima (o número de baixo)</label><input class="fc" name="dia" type="number" inputmode="numeric" placeholder="Ex.: 80" /></div>
+     <div class="fg"><label>Batimentos / pulso (opcional)</label><input class="fc" name="pulso" type="number" inputmode="numeric" placeholder="Ex.: 72" /></div>
+   </div>
+   <div id="vG">
+     <div class="fg"><label>Glicose (mg/dL)</label><input class="fc" name="val" type="number" inputmode="numeric" placeholder="Ex.: 95" /></div>
+     <div class="fg"><label>Quando mediu?</label><select class="fc" name="context"><option>Em jejum</option><option>Após refeição</option><option>Antes de dormir</option><option>Outro momento</option></select></div>
+   </div>
+   <button class="btn btn-ok btn-wide" type="submit">💾 Salvar medição</button>
+  </form>
+ </div>
+</div>
+
+<!-- Documento -->
+<div class="modal" id="mDoc" role="dialog" aria-modal="true">
+ <div class="box">
+  <div class="box-h"><h3>📷 Guardar documento</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <form id="fDocForm">
+   <div class="fg"><label>Tipo</label><select class="fc" name="kind"><option>Receita</option><option>Pedido de exame</option><option>Resultado de exame</option><option>Laudo</option><option>Atestado</option><option>Outro</option></select></div>
+   <div class="fg"><label>Título</label><input class="fc" name="title" required placeholder="Ex.: Hemograma de novembro" /></div>
+   <div class="fg"><label>Especialidade</label><input class="fc" name="specialty" list="dlSpec" /></div>
+   <div class="fg"><label>Médico</label><input class="fc" name="doctor" list="dlDoc" /></div>
+   <div class="fg"><label>Data do documento</label><input class="fc" name="date" type="date" /></div>
+   <div class="fg"><label>Ligado ao remédio (opcional)</label><select class="fc" name="medId" id="docMedSel"></select></div>
+   <div class="fg"><label>Foto</label><input class="fc" name="photo" type="file" accept="image/*" required /></div>
+   <button class="btn btn-ok btn-wide" type="submit">💾 Guardar</button>
+  </form>
+ </div>
+</div>
+
+<!-- Visualizador -->
+<div class="modal" id="mView" role="dialog" aria-modal="true">
+ <div class="box">
+  <div class="box-h"><div><h3 id="vwT"></h3><div class="small muted" id="vwSub"></div></div><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <div class="viewport" id="vwPort"><div class="paper" id="vwPaper"><img id="vwImg" alt="Documento" /><div class="hl" id="vwHl"></div></div></div>
+  <div class="hint" id="vwHint"></div>
+  <div class="acts">
+    <button class="btn btn-2 btn-sm" data-act="zoom" data-id="0.5">🔍 Ampliar</button>
+    <button class="btn btn-2 btn-sm" data-act="zoom" data-id="-0.5">➖ Diminuir</button>
+    <button class="btn btn-2 btn-sm" data-act="zoom" data-id="0">100%</button>
+    <button class="btn btn-2 btn-sm" data-act="markBox" id="vwMark">🖍️ Marcar posologia</button>
+  </div>
+  <div class="acts">
+    <button class="btn btn-ok" data-act="speakDoc">🔊 Ouvir</button>
+    <button class="btn btn-2 btn-sm" data-act="delDoc" id="vwDel">🗑️ Apagar</button>
+  </div>
+ </div>
+</div>
+
+<!-- Avisar família -->
+<div class="modal" id="mShare" role="dialog" aria-modal="true">
+ <div class="box">
+  <div class="box-h"><h3 id="shT">📲 Avisar a família</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <div id="shUrg"></div>
+  <pre class="preview" id="shPrev"></pre>
+  <div id="shBtns" class="acts" style="flex-direction:column"></div>
+ </div>
+</div>
+
+<!-- Alarme -->
+<div class="modal alarm" id="mAlarm" role="alertdialog" aria-modal="true">
+ <div class="box">
+  <div class="alarm-title">⏰ Hora do remédio!</div>
+  <div id="alBody"></div>
+  <div class="acts" style="flex-direction:column">
+    <button class="btn btn-ok" data-act="alarmTaken">✅ JÁ TOMEI</button>
+    <button class="btn btn-2" data-act="snooze">⏰ Lembrar em 10 minutos</button>
+    <button class="btn btn-2 btn-sm" data-act="alarmSpeak">🔊 Ouvir de novo</button>
+  </div>
+ </div>
+</div>
+
+<!-- Ajustes -->
+<div class="modal" id="mCfg" role="dialog" aria-modal="true">
+ <div class="box">
+  <div class="box-h"><h3>⚙️ Ajustes</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <form id="fCfg">
+   <fieldset><legend>👤 Paciente</legend>
+     <div class="fg"><label>Nome</label><input class="fc" name="patientName" /></div>
+     <div class="fg" style="margin:0"><label>Foto</label><input class="fc" type="file" accept="image/*" id="cfgPhoto" /></div>
+   </fieldset>
+   <fieldset><legend>👁️ Leitura</legend>
+     <div class="fg"><label>Tamanho da letra</label><select class="fc" name="fontScale"><option value="1">Normal</option><option value="1.15">Grande</option><option value="1.3">Muito grande</option><option value="1.45">Enorme</option></select></div>
+     <label class="check"><input type="checkbox" name="contrast" /> Alto contraste (fundo preto, letra amarela)</label>
+   </fieldset>
+   <fieldset><legend>👨‍👩‍👧 Família no WhatsApp</legend>
+     <div class="fg"><label>Nome do grupo</label><input class="fc" name="groupName" /></div>
+     <div class="fg"><label>Link de convite do grupo</label><input class="fc" name="groupLink" inputmode="url" /></div>
+     <div class="fg"><label>Como enviar</label><select class="fc" name="sendMode">
+       <option value="compartilhar">Pelo WhatsApp do celular (toca e escolhe o grupo)</option>
+       <option value="automatico">Automático, pela planilha (notificação no celular dos filhos)</option></select>
+       <div class="hint">No automático, os filhos cadastrados na aba “Família” da planilha recebem notificação (app ntfy), e-mail ou Telegram. Alertas de remédio esquecido e de medida fora do normal saem da planilha mesmo com este celular desligado.</div></div>
+     <div class="fg" style="margin:0"><label>Quando avisar</label><select class="fc" name="notify">
+       <option value="alertas">Só quando uma medida estiver fora do normal</option>
+       <option value="cada">A cada remédio tomado e a cada medida</option>
+       <option value="manual">Só quando eu tocar em “Avisar a família”</option></select></div>
+   </fieldset>
+   <fieldset><legend>📊 Planilha Google</legend>
+     <div class="fg"><label>Endereço do app da planilha (Apps Script)</label><input class="fc" name="sheetUrl" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" /></div>
+     <div class="fg"><label>Código de acesso</label><input class="fc" name="sheetToken" autocomplete="off" /></div>
+     <div class="acts">
+       <button type="button" class="btn btn-2 btn-sm" data-act="testSheet">🔌 Testar</button>
+       <button type="button" class="btn btn-2 btn-sm" data-act="syncNow">🔄 Sincronizar</button>
+       <button type="button" class="btn btn-2 btn-sm" data-act="pushAll">⬆️ Enviar histórico</button>
+     </div>
+     <div class="hint" id="sheetInfo"></div>
+   </fieldset>
+   <fieldset><legend>⏰ Lembretes</legend>
+     <button type="button" class="btn btn-2 btn-wide" data-act="askNotif">🔔 Permitir avisos na tela</button>
+     <div class="hint">Com o app aberto ou em segundo plano recente, ele avisa e fala na hora. Para alarme garantido com o celular bloqueado, use “⏰ Alarme” em cada remédio (cria no calendário do celular) ou ligue a planilha (cria na Google Agenda).</div>
+   </fieldset>
+   <details><summary>🎯 Metas das medidas (combine com o médico)</summary>
+     <div class="grid2">
+       <div class="fg"><label>Pressão máx. alta a partir de</label><input class="fc" name="t_sisMax" type="number" /></div>
+       <div class="fg"><label>Pressão mín. alta a partir de</label><input class="fc" name="t_diaMax" type="number" /></div>
+       <div class="fg"><label>Pressão máx. baixa abaixo de</label><input class="fc" name="t_sisMin" type="number" /></div>
+       <div class="fg"><label>Pressão mín. baixa abaixo de</label><input class="fc" name="t_diaMin" type="number" /></div>
+       <div class="fg"><label>Glicose baixa abaixo de</label><input class="fc" name="t_gMin" type="number" /></div>
+       <div class="fg"><label>Glicose em jejum alta acima de</label><input class="fc" name="t_gJejum" type="number" /></div>
+       <div class="fg"><label>Glicose após refeição alta acima de</label><input class="fc" name="t_gPos" type="number" /></div>
+     </div>
+     <div class="hint">Padrões: pressão alta ≥ 140/90, baixa &lt; 90/60, muito alta ≥ 180/120; glicose baixa &lt; 70, jejum &gt; 130, após refeição &gt; 180 (metas usuais para quem tem diabetes). O médico pode definir outras.</div>
+   </details>
+   <button class="btn btn-ok btn-wide" type="submit" style="margin-top:12px">💾 Salvar ajustes</button>
+  </form>
+  <fieldset style="margin-top:14px"><legend>💾 Cópia de segurança e planilhas</legend>
+    <div class="acts">
+      <button class="btn btn-2 btn-sm" data-act="backup">⬇️ Salvar cópia</button>
+      <label class="btn btn-2 btn-sm">⬆️ Restaurar<input type="file" accept=".json,application/json" id="restoreInput" class="sr" /></label>
+      <button class="btn btn-2 btn-sm" data-act="csv" data-id="vitals">📄 Medidas (Excel)</button>
+      <button class="btn btn-2 btn-sm" data-act="csv" data-id="doses">📄 Remédios tomados (Excel)</button>
+    </div>
+    <div class="acts">
+      <button class="btn btn-2 btn-sm" data-act="install" id="btnInstall" style="display:none">📲 Instalar no celular</button>
+      <button class="btn btn-2 btn-sm" data-act="wzRestart">🧭 Refazer configuração inicial</button>
+      <button class="btn btn-bad btn-sm" data-act="clearSamples">🧹 Apagar dados de exemplo</button>
+    </div>
+    <div class="hint" id="aboutInfo"></div>
+  </fieldset>
+ </div>
+</div>
+
+<datalist id="dlSpec"></datalist><datalist id="dlDoc"></datalist>
+
+<script>
+'use strict';
+/* =====================================================================
+   AGENDA MÉDICA FAMILIAR — v3
+   Dados: localStorage (cadastros e registros) + IndexedDB (fotos)
+   Planilha: Google Apps Script (fila offline, envio em lote)
+   ===================================================================== */
+const VERSION = '3.0.0';
+const LS_KEY = '@agenda_medica_v3';
+/* ID da PLANILHA-MODELO (pública, só leitura). Com ele, o botão “Criar a planilha da família” faz uma cópia
+   com 1 toque — a cópia já vem com todo o código. Deixe '' se ainda não criou o modelo. */
+const MODELO_PLANILHA_ID = '';
+
+/* ---------- utilidades ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const pad = n => String(n).padStart(2, '0');
+const dateKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const hm = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const toMin = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const fmtD = key => { const p = String(key).split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : key; };
+const fmtDT = iso => { const d = new Date(iso); return isNaN(d) ? String(iso || '') : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+const parseLocal = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/); return m ? new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) : new Date(s); };
+const toLocalInput = d => `${dateKey(d)}T${hm(d)}`;
+const sayTime = t => { const [h, m] = t.split(':').map(Number); return m ? `${h} e ${m}` : `${h} horas`; };
+const num = v => (v === '' || v == null || isNaN(Number(v))) ? null : Number(v);
+
+/* ---------- estado ---------- */
+const DEFAULT_TARGETS = { sisMax: 140, diaMax: 90, sisMin: 90, diaMin: 60, sisUrg: 180, diaUrg: 120, gMin: 70, gUrgMin: 54, gJejum: 130, gPos: 180, gUrgMax: 300 };
+const DEFAULT_CONFIG = {
+  patientName: 'Dona Maria Rocha',
+  groupName: 'Agenda Médica Familiar',
+  groupLink: '', // NÃO coloque o link aqui: o código fica público no GitHub. Configure pelo app.
+  sendMode: 'compartilhar', notify: 'alertas',
+  sheetUrl: '', sheetToken: '', fontScale: 1, contrast: false, onboarded: false,
+  targets: { ...DEFAULT_TARGETS }
+};
+
+function seed() {
+  const now = new Date(), old = '2026-01-01T00:00:00.000Z';
+  const at = (h, m) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); };
+  const plus = (days, h, m) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0); return toLocalInput(d); };
+  return {
+    config: { ...DEFAULT_CONFIG, targets: { ...DEFAULT_TARGETS } },
+    meds: [
+      { id: 'm1', name: 'Losartana Potássica', dose: '50mg', times: ['08:00'], instr: 'Tomar 1 comprimido pela manhã, após o café.', perDose: 1,
+        specialty: 'Cardiologia', doctor: 'Dr. Roberto Cunha', crm: 'CRM-ES 6432', stockCount: 30, stockDate: now.toISOString(), recipeValid: '',
+        active: true, sample: true, createdAt: old, updatedAt: old },
+      { id: 'm2', name: 'Metformina', dose: '850mg', times: ['12:30'], instr: 'Tomar 1 comprimido junto com o almoço.', perDose: 1,
+        specialty: 'Endocrinologia', doctor: 'Dra. Vanessa Rios', crm: 'CRM-ES 8941', stockCount: 6, stockDate: now.toISOString(), recipeValid: '',
+        active: true, sample: true, createdAt: old, updatedAt: old }
+    ],
+    doses: [],
+    appts: [
+      { id: 'a1', type: 'Exame de laboratório', specialty: 'Endocrinologia', title: 'Glicemia em jejum e hemograma', doctor: 'Dra. Vanessa Rios',
+        date: plus(3, 7, 30), location: 'Laboratório Tommasi - Vila Velha/ES', prep: 'Jejum de 10 a 12 horas (pode beber água).', status: 'Agendada', sample: true, updatedAt: old },
+      { id: 'a2', type: 'Retorno', specialty: 'Cardiologia', title: 'Retorno com o cardiologista', doctor: 'Dr. Roberto Cunha',
+        date: plus(6, 14, 30), location: 'Centro Médico Praia da Costa - Vila Velha/ES', prep: 'Levar exames de sangue e as receitas em uso.', status: 'Agendada', sample: true, updatedAt: old }
+    ],
+    vitals: [
+      { id: 'v1', type: 'pressao', sis: 120, dia: 80, pulso: 72, at: at(8, 15), level: 'normal', label: 'Normal', origin: 'Exemplo', sample: true },
+      { id: 'v2', type: 'glicose', val: 96, context: 'Em jejum', at: at(7, 45), level: 'normal', label: 'Normal', origin: 'Exemplo', sample: true }
+    ],
+    docs: [], queue: [], lastSync: null, lastPull: null
+  };
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      s.config = { ...DEFAULT_CONFIG, ...(s.config || {}) };
+      s.config.targets = { ...DEFAULT_TARGETS, ...((s.config || {}).targets || {}) };
+      for (const k of ['meds', 'doses', 'appts', 'vitals', 'docs', 'queue']) if (!Array.isArray(s[k])) s[k] = [];
+      return s;
+    }
+  } catch (e) { console.warn('Falha ao ler dados', e); }
+  return seed();
+}
+let state = load();
+function save() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+  catch (e) { toast('⚠️ Memória do celular cheia. Salve uma cópia de segurança e apague fotos antigas.'); }
+}
+const cfg = () => state.config;
+const T = () => cfg().targets;
+
+/* ---------- fotos (IndexedDB) ---------- */
+const IDB = {
+  db: null,
+  open() {
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('agenda_medica_img', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('img');
+      r.onsuccess = () => { this.db = r.result; res(this.db); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('img', mode); const st = t.objectStore('img'); const out = fn(st); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); },
+  put(k, v) { return this.tx('readwrite', s => s.put(v, k)); },
+  get(k) { return this.tx('readonly', s => s.get(k)); },
+  del(k) { return this.tx('readwrite', s => s.delete(k)); },
+  async all() { const db = await this.open(); return new Promise((res, rej) => { const out = {}; const t = db.transaction('img'); const c = t.objectStore('img').openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { out[cur.key] = cur.value; cur.continue(); } else res(out); }; c.onerror = () => rej(c.error); }); }
+};
+function compressImage(file, max = 1400, q = 0.75) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', q));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('imagem inválida')); };
+    img.src = url;
+  });
+}
+
+/* ---------- regras de saúde ---------- */
+function evalBP(s, d, p) {
+  const t = T(); let level = 'normal', label = 'Normal';
+  if (s >= t.sisUrg || d >= t.diaUrg) { level = 'urgente'; label = 'Pressão muito alta'; }
+  else if (s >= t.sisMax || d >= t.diaMax) { level = 'alerta'; label = 'Pressão alta'; }
+  else if (s < t.sisMin || d < t.diaMin) { level = 'alerta'; label = 'Pressão baixa'; }
+  if (p && (p < 50 || p > 100)) { if (level === 'normal') level = 'alerta'; label += p < 50 ? ' • pulso baixo' : ' • pulso acelerado'; }
+  return { level, label };
+}
+function evalGluc(v, ctx) {
+  const t = T();
+  if (v < t.gUrgMin) return { level: 'urgente', label: 'Glicose muito baixa' };
+  if (v < t.gMin) return { level: 'alerta', label: 'Glicose baixa' };
+  if (v > t.gUrgMax) return { level: 'urgente', label: 'Glicose muito alta' };
+  if (ctx === 'Em jejum' && v > t.gJejum) return { level: 'alerta', label: 'Glicose alta em jejum' };
+  if (v > t.gPos) return { level: 'alerta', label: 'Glicose alta' };
+  return { level: 'normal', label: 'Normal' };
+}
+const tens = v => v % 10 === 0 ? String(v / 10) : `${Math.floor(v / 10)} e meio`;
+const sayBP = (s, d) => (s % 5 === 0 && d % 5 === 0) ? `${tens(s)} por ${tens(d)}` : `${s} por ${d}`;
+
+/* ---------- remédios e doses ---------- */
+const liveMeds = () => state.meds.filter(m => !m.deleted);
+const activeMeds = () => liveMeds().filter(m => m.active !== false);
+const doseId = (medId, date, time) => `d_${medId}_${date.replace(/-/g, '')}_${time.replace(':', '')}`;
+function daySlots(date = dateKey()) {
+  const out = [], isToday = date === dateKey(), nm = nowMin();
+  for (const m of activeMeds()) for (const t of (m.times || [])) {
+    const id = doseId(m.id, date, t), rec = state.doses.find(d => d.id === id);
+    let st;
+    if (rec && rec.status === 'tomado') st = 'tomado';
+    else if (!isToday) st = 'pendente';
+    else {
+      const diff = nm - toMin(t);
+      const created = m.createdAt ? new Date(m.createdAt) : null;
+      if (created && created > parseLocal(`${date}T${t}`)) st = 'pendente';
+      else if (diff > 60) st = 'atrasado'; else if (diff >= -30) st = 'agora'; else st = 'depois';
+    }
+    out.push({ id, med: m, time: t, rec, st });
+  }
+  return out.sort((a, b) => toMin(a.time) - toMin(b.time) || a.med.name.localeCompare(b.med.name));
+}
+function stockNow(m) {
+  const c = num(m.stockCount); if (c == null) return null;
+  const since = m.stockDate || '1970';
+  const taken = state.doses.filter(d => d.medId === m.id && d.status === 'tomado' && (d.takenAt || '') >= since).length;
+  return Math.max(0, c - (num(m.perDose) || 1) * taken);
+}
+function daysLeft(m) {
+  const s = stockNow(m); if (s == null) return null;
+  return Math.floor(s / ((num(m.perDose) || 1) * Math.max(1, (m.times || []).length)));
+}
+function recipeExpired(m) { return m.recipeValid && parseLocal(m.recipeValid) < parseLocal(dateKey()); }
+function lowStockMeds() { return activeMeds().filter(m => { const d = daysLeft(m); return d != null && d <= 7; }); }
+
+function markTaken(ids, origin = 'Botão') {
+  const takenAt = new Date().toISOString(), slots = daySlots(), names = [];
+  for (const id of ids) {
+    const s = slots.find(x => x.id === id); if (!s || s.st === 'tomado') continue;
+    const rec = { id, medId: s.med.id, medName: s.med.name, dose: s.med.dose, date: dateKey(), time: s.time, status: 'tomado',
+      takenAt, origin, late: s.st === 'atrasado', sample: !!s.med.sample };
+    const i = state.doses.findIndex(d => d.id === id); if (i >= 0) state.doses[i] = rec; else state.doses.push(rec);
+    enqueue('dose', rec); names.push(`${s.med.name} ${s.med.dose}`);
+  }
+  if (!names.length) return;
+  save(); closeModal('mAlarm'); render();
+  const praise = ['Continue assim!', 'Você está cuidando muito bem da sua saúde.', 'Parabéns pelo cuidado!'][Math.floor(Math.random() * 3)];
+  let txt = `Muito bem, ${firstName()}! Registrei ${names.join(' e ')}. ${praise}`;
+  const low = lowStockMeds().filter(m => ids.some(id => id.includes(`_${m.id}_`)));
+  if (low.length) txt += ` Atenção: o ${low[0].name} está acabando. Peça para a família comprar.`;
+  speak(txt);
+  autoNotify(`✅ *Remédio tomado*\n👤 ${cfg().patientName}\n💊 ${names.join('\n💊 ')}\n⏰ ${hm()} de ${fmtD(dateKey())}`, 'normal');
+}
+function undoTaken(id) {
+  const rec = state.doses.find(d => d.id === id); if (!rec) return;
+  rec.status = 'desfeito'; rec.undoneAt = new Date().toISOString();
+  enqueue('dose', rec); save(); render(); speak('Pronto, desfiz a marcação.');
+}
+function firstName() {
+  const n = (cfg().patientName || '').trim().split(/\s+/);
+  return (/^(dona|seu|sr|sra)\.?$/i.test(n[0]) && n[1]) ? `${n[0]} ${n[1]}` : (n[0] || '');
+}
+
+/* ---------- consultas ---------- */
+function upcomingAppts() {
+  const lim = Date.now() - 2 * 3600e3;
+  return state.appts.filter(a => !a.deleted && a.status !== 'Cancelada' && a.status !== 'Realizada' && parseLocal(a.date).getTime() >= lim)
+    .sort((a, b) => parseLocal(a.date) - parseLocal(b.date));
+}
+function pastAppts() {
+  const up = new Set(upcomingAppts().map(a => a.id));
+  return state.appts.filter(a => !a.deleted && !up.has(a.id)).sort((a, b) => parseLocal(b.date) - parseLocal(a.date));
+}
+function whenLabel(d) {
+  const a = new Date(d); a.setHours(0, 0, 0, 0); const b = new Date(); b.setHours(0, 0, 0, 0);
+  const n = Math.round((a - b) / 864e5);
+  return n === 0 ? 'Hoje' : n === 1 ? 'Amanhã' : n > 1 ? `Daqui a ${n} dias` : n === -1 ? 'Ontem' : `Há ${-n} dias`;
+}
+const longDate = d => d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+/* ---------- voz: falar ---------- */
+let ptVoice = null;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return;
+  const vs = speechSynthesis.getVoices();
+  ptVoice = vs.find(v => v.lang === 'pt-BR' && /google|luciana|francisca|natural/i.test(v.name)) || vs.find(v => v.lang === 'pt-BR') || vs.find(v => /^pt/i.test(v.lang)) || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(text, show = true) {
+  if (show) feedback('🔊 ' + text);
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  for (const part of String(text).match(/[^.!?]+[.!?]*/g) || []) {
+    const u = new SpeechSynthesisUtterance(part.trim()); u.lang = 'pt-BR'; if (ptVoice) u.voice = ptVoice; u.rate = 0.9;
+    speechSynthesis.speak(u);
+  }
+}
+function feedback(t) { const f = $('#feedback'); f.textContent = t; f.style.display = 'block'; }
+
+/* ---------- voz: ouvir comandos ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+function setVoiceBtn() { const b = $('#btnVoice'); b.classList.toggle('on', listening); b.textContent = listening ? '🛑 Ouvindo... toque para parar' : '🎙️ Toque e fale'; }
+function toggleVoice() {
+  if (!SR) { speak('Este celular não aceita comando de voz neste aplicativo. Use os botões grandes.'); return; }
+  if (listening) { try { rec.stop(); } catch (e) {} return; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = false; rec.continuous = false; rec.maxAlternatives = 3;
+  rec.onresult = e => { const alts = [...e.results[0]].map(a => a.transcript); handleVoice(alts); };
+  rec.onerror = e => {
+    listening = false; setVoiceBtn();
+    const msg = { 'not-allowed': 'Preciso que você permita o uso do microfone.', 'service-not-allowed': 'Preciso que você permita o uso do microfone.',
+      'network': 'O comando de voz precisa de internet neste celular. Use os botões.', 'no-speech': 'Não ouvi nada. Toque de novo e fale perto do celular.' }[e.error];
+    if (msg) speak(msg);
+  };
+  rec.onend = () => { listening = false; setVoiceBtn(); };
+  try { rec.start(); listening = true; setVoiceBtn(); feedback('🎙️ Estou ouvindo... Diga, por exemplo: “Já tomei”, “Minha pressão deu 12 por 8” ou “Glicose deu 95”.'); }
+  catch (e) { listening = false; setVoiceBtn(); }
+}
+
+const NUMW = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13,
+  quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50,
+  sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100, cento: 100, duzentos: 200, trezentos: 300, quatrocentos: 400 };
+function wordsToDigits(t) {
+  const W = Object.keys(NUMW).join('|');
+  return t.replace(new RegExp(`\\b(?:${W})(?:\\s+e\\s+(?:${W}))*\\b`, 'g'), m => String(m.split(/\s+e\s+/).reduce((s, w) => s + NUMW[w], 0)));
+}
+function parseCommand(raw) {
+  let t = wordsToDigits(norm(raw));
+  t = t.replace(/(\d+)\s+e\s+meio/g, '$1.5').replace(/(\d),(5)/g, '$1.$2');
+  // Glicose
+  const gk = t.search(/glicose|glicemia|acucar|dextro|diabete/);
+  if (gk >= 0) {
+    const m = t.slice(gk).match(/(\d{2,3})/);
+    if (m) {
+      const val = +m[1];
+      const context = /jejum/.test(t) ? 'Em jejum' : /(depois|apos|almoco|jantar|comi|comer|refeicao|cafe)/.test(t) ? 'Após refeição' : /dormir/.test(t) ? 'Antes de dormir' : 'Outro momento';
+      if (val >= 20 && val <= 600) return { kind: 'gluc', val, context };
+    }
+    return { kind: 'askNumber', what: 'glicose' };
+  }
+  // Pressão
+  const bp = t.match(/(\d{1,3}(?:\.5)?)\s*(?:por|x|\/|sobre)\s*(\d{1,3}(?:\.5)?)/) || (/pressao/.test(t) && t.match(/(\d{1,3}(?:\.5)?)\D+(\d{1,3}(?:\.5)?)/));
+  if (bp) {
+    let s = parseFloat(bp[1]), d = parseFloat(bp[2]);
+    if (s < 30) s *= 10; if (d < 20) d *= 10; s = Math.round(s); d = Math.round(d);
+    const rest = t.replace(bp[0], ' ');
+    const pm = rest.match(/(pulso|batimento|batimentos|bpm|coracao|frequencia)\D{0,12}(\d{2,3})/) || rest.match(/(\d{2,3})\s*(bpm|batimentos)/);
+    const pulso = pm ? +(pm[2] && /^\d+$/.test(pm[2]) ? pm[2] : pm[1]) : null;
+    if (s >= 60 && s <= 260 && d >= 30 && d <= 160 && s > d) return { kind: 'bp', sis: s, dia: d, pulso };
+    return { kind: 'askNumber', what: 'pressão' };
+  }
+  if (/\b(tomei|tomado|tomada|ja tomei)\b/.test(t)) return { kind: 'taken', t };
+  if (/(medidas|medicoes|como esta minha pressao|como esta a pressao|como estou|minha glicose|resumo)/.test(t)) return { kind: 'vitals' };
+  if (/(consulta|exame|medico|medica|doutor|doutora|retorno)/.test(t)) return { kind: 'appt', onlyExam: /exame/.test(t) && !/consulta/.test(t) };
+  if (/(remedio|remedios|medicamento|medicacao)/.test(t)) return { kind: 'meds' };
+  if (/(ajuda|o que eu posso|como usa)/.test(t)) return { kind: 'help' };
+  return null;
+}
+function handleVoice(alts) {
+  feedback(`🗣️ Você disse: “${alts[0]}”`);
+  let cmd = null; for (const a of alts) { cmd = parseCommand(a); if (cmd) break; }
+  if (!cmd) { speak('Desculpe, não entendi. Você pode dizer: já tomei; minha pressão deu 12 por 8; glicose deu 95; ou quando é minha consulta.'); return; }
+  if (cmd.kind === 'gluc') addVital({ type: 'glicose', val: cmd.val, context: cmd.context }, 'Voz');
+  else if (cmd.kind === 'bp') addVital({ type: 'pressao', sis: cmd.sis, dia: cmd.dia, pulso: cmd.pulso }, 'Voz');
+  else if (cmd.kind === 'askNumber') speak(`Não entendi o valor da ${cmd.what}. Fale de novo, devagar, por exemplo: ${cmd.what === 'glicose' ? 'glicose deu 95' : 'pressão 12 por 8'}.`);
+  else if (cmd.kind === 'taken') voiceTaken(cmd.t);
+  else if (cmd.kind === 'vitals') speakVitals();
+  else if (cmd.kind === 'appt') speakNextAppt(cmd.onlyExam);
+  else if (cmd.kind === 'meds') speakMeds();
+  else speakHelp();
+}
+function voiceTaken(t) {
+  const pend = daySlots().filter(s => s.st !== 'tomado');
+  if (!pend.length) { speak('Todos os remédios de hoje já estão marcados como tomados. Parabéns!'); return; }
+  const nm = nowMin();
+  const named = pend.filter(s => norm(s.med.name).split(/\s+/).some(w => w.length > 3 && t.includes(w)));
+  const pool = named.length ? named : pend.filter(s => nm - toMin(s.time) >= -90);
+  if (!pool.length) {
+    const nx = pend.find(s => toMin(s.time) > nm) || pend[0];
+    speak(`Ainda não está na hora. O próximo remédio é ${nx.med.name}, às ${sayTime(nx.time)}. Se você já tomou, toque no botão verde Já tomei dele.`);
+    return;
+  }
+  const best = pool.reduce((a, b) => Math.abs(nm - toMin(b.time)) < Math.abs(nm - toMin(a.time)) ? b : a);
+  if (toMin(best.time) - nm > 120) { speak(`O ${best.med.name} está marcado para as ${sayTime(best.time)}. Ainda falta bastante. Se você já tomou mesmo, toque no botão verde Já tomei dele.`); return; }
+  markTaken((named.length ? [best] : pool.filter(s => s.time === best.time)).map(s => s.id), 'Voz');
+}
+function speakMeds() {
+  const sl = daySlots(); if (!sl.length) { speak('Não há remédios cadastrados.'); return; }
+  const pend = sl.filter(s => s.st !== 'tomado'), done = sl.filter(s => s.st === 'tomado');
+  let t = '';
+  if (pend.length) t += 'Faltam tomar hoje: ' + pend.map(s => `${s.med.name}, ${s.med.dose}, às ${sayTime(s.time)}. ${s.med.instr || ''}`).join(' ');
+  if (done.length) t += ` Já tomados: ${done.map(s => s.med.name).join(', ')}.`;
+  if (!pend.length) t = 'Você já tomou todos os remédios de hoje. Parabéns! ' + t;
+  speak(t);
+}
+function speakVitals() {
+  const bp = state.vitals.find(v => v.type === 'pressao'), g = state.vitals.find(v => v.type === 'glicose');
+  if (!bp && !g) { speak('Ainda não há medições registradas.'); return; }
+  let t = '';
+  if (bp) t += `Sua última pressão foi ${sayBP(bp.sis, bp.dia)}, ${whenLabel(bp.at).toLowerCase()} às ${sayTime(hm(new Date(bp.at)))}. ${bp.label}. `;
+  if (g) t += `Sua última glicose foi ${g.val}, ${g.context.toLowerCase()}. ${g.label}.`;
+  speak(t);
+}
+function speakNextAppt(onlyExam) {
+  const list = upcomingAppts().filter(a => !onlyExam || /exame/i.test(a.type));
+  if (!list.length) { speak(onlyExam ? 'Não há exames marcados.' : 'Não há consultas ou exames marcados.'); return; }
+  const a = list[0], d = parseLocal(a.date);
+  speak(`Seu próximo compromisso é ${a.type}: ${a.title}. ${whenLabel(d)}, ${longDate(d)}, às ${sayTime(hm(d))}. ${a.location ? 'Local: ' + a.location + '.' : ''} ${a.prep ? 'Preparo: ' + a.prep : ''}`);
+}
+function speakHelp() {
+  speak('Toque no botão grande Toque e fale e diga: Já tomei. Minha pressão deu 12 por 8. Glicose deu 95 em jejum. Quais remédios faltam. Ou: quando é minha consulta. Você também pode usar os botões verdes.');
+}
+
+/* ---------- medições ---------- */
+function addVital(v, origin) {
+  v.id = uid('v'); v.at = new Date().toISOString(); v.origin = origin;
+  const ev = v.type === 'pressao' ? evalBP(v.sis, v.dia, v.pulso) : evalGluc(v.val, v.context);
+  v.level = ev.level; v.label = ev.label;
+  state.vitals.unshift(v); enqueue('vital', v); save(); render();
+  const ok = ev.level === 'normal';
+  if (v.type === 'pressao') speak(`Pressão ${sayBP(v.sis, v.dia)} registrada${v.pulso ? `, pulso ${v.pulso}` : ''}. ${ok ? 'Está dentro do normal. Muito bem!' : 'Atenção: ' + ev.label + '.'}`);
+  else speak(`Glicose ${v.val} registrada. ${ok ? 'Está dentro da meta. Muito bem!' : 'Atenção: ' + ev.label + '.'}`);
+  const icon = ev.level === 'urgente' ? '🚨' : ev.level === 'alerta' ? '⚠️' : '✅';
+  const msg = v.type === 'pressao'
+    ? `${icon} *Pressão arterial*\n👤 ${cfg().patientName}\n❤️ ${v.sis}x${v.dia} mmHg (${sayBP(v.sis, v.dia)})${v.pulso ? `\n💓 Pulso: ${v.pulso} bpm` : ''}\n🏷️ ${ev.label}\n⏰ ${fmtDT(v.at)}`
+    : `${icon} *Glicemia*\n👤 ${cfg().patientName}\n🩸 ${v.val} mg/dL (${v.context})\n🏷️ ${ev.label}\n⏰ ${fmtDT(v.at)}`;
+  autoNotify(msg, ev.level, 'vital');
+}
+
+/* ---------- avisar família ---------- */
+let shareText = '';
+function autoNotify(text, level, kind) {
+  const mode = cfg().notify;
+  if (level === 'urgente') return notifyFamily(text, level, kind);
+  if (mode === 'manual' || (mode === 'alertas' && level === 'normal')) return;
+  notifyFamily(text, level, kind);
+}
+/* Com a planilha ligada, os ALERTAS de medidas e de remédio esquecido saem da própria planilha
+   (notificação nos celulares dos filhos cadastrados na aba Família). O app só pede envio do resto. */
+function notifyFamily(text, level = 'normal', kind = 'manual') {
+  const auto = cfg().sendMode === 'automatico' && sheetReady();
+  if (auto) {
+    if (!(kind === 'vital' && level !== 'normal')) enqueue('notify', { text, level, kind });
+    toast(navigator.onLine ? '📨 Família avisada' : '📨 A família será avisada quando voltar a internet');
+    if (level !== 'urgente') return;
+  }
+  shareText = text;
+  $('#shT').textContent = level === 'urgente' ? '🚨 Atenção' : level === 'alerta' ? '⚠️ Medida fora do normal' : '📲 Avisar a família';
+  $('#shUrg').innerHTML = level === 'urgente'
+    ? `<div class="banner b-bad">Valor muito fora do normal. <br>Se houver <b>dor no peito, falta de ar, confusão, desmaio, fraqueza ou fala enrolada</b>, ligue já para o SAMU.<br><a class="btn btn-bad btn-wide" style="margin-top:8px" href="tel:192">📞 Ligar 192 (SAMU)</a></div>` : '';
+  $('#shPrev').textContent = text;
+  $('#shBtns').innerHTML = auto
+    ? `<div class="banner b-info">A família já foi avisada automaticamente.</div><button class="btn btn-2" data-act="close">Fechar</button>`
+    : `<button class="btn btn-ok" data-act="shareSend">📲 Enviar no WhatsApp</button>
+       ${cfg().groupLink ? `<button class="btn btn-2" data-act="shareGroup">📋 Copiar e abrir o grupo “${esc(cfg().groupName)}”</button>` : ''}
+       <button class="btn btn-2 btn-sm" data-act="close">Agora não</button>`;
+  openModal('mShare');
+}
+function copyText(text) {
+  try { if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text); return; } } catch (e) {}
+  const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove();
+}
+function buildReport() {
+  const sl = daySlots(), bp = state.vitals.find(v => v.type === 'pressao'), g = state.vitals.find(v => v.type === 'glicose');
+  const ico = { tomado: '✅', atrasado: '❌', agora: '⏳', depois: '🕒', pendente: '🕒' };
+  const lines = [`📋 *Boletim de saúde — ${fmtD(dateKey())}*`, `👤 ${cfg().patientName}`, ''];
+  lines.push(`💊 *Remédios:* ${sl.filter(s => s.st === 'tomado').length} de ${sl.length} tomados`);
+  for (const s of sl) lines.push(`${ico[s.st]} ${s.time} ${s.med.name} ${s.med.dose}${s.st === 'tomado' ? ` (às ${hm(new Date(s.rec.takenAt))})` : s.st === 'atrasado' ? ' — NÃO CONFIRMADO' : ''}`);
+  lines.push('');
+  lines.push(bp ? `❤️ *Pressão:* ${bp.sis}x${bp.dia}${bp.pulso ? ` • pulso ${bp.pulso}` : ''} — ${bp.label} (${fmtDT(bp.at)})` : '❤️ *Pressão:* sem medição');
+  lines.push(g ? `🩸 *Glicose:* ${g.val} mg/dL ${g.context.toLowerCase()} — ${g.label} (${fmtDT(g.at)})` : '🩸 *Glicose:* sem medição');
+  const low = lowStockMeds(); if (low.length) { lines.push(''); lines.push('🛒 *Comprar:* ' + low.map(m => `${m.name} (${daysLeft(m)} dias)`).join(', ')); }
+  const exp = activeMeds().filter(recipeExpired); if (exp.length) lines.push('📝 *Receita vencida:* ' + exp.map(m => m.name).join(', '));
+  const nx = upcomingAppts()[0];
+  if (nx) { const d = parseLocal(nx.date); lines.push(''); lines.push(`📅 *Próximo:* ${nx.type} — ${nx.title}, ${fmtDT(d)}${nx.location ? ' • ' + nx.location : ''}${nx.prep ? `\n⚠️ Preparo: ${nx.prep}` : ''}`); }
+  return lines.join('\n');
+}
+
+/* ---------- planilha (Apps Script) ---------- */
+let syncing = false, syncError = '';
+const sheetReady = () => !!(cfg().sheetUrl && cfg().sheetToken);
+function enqueue(type, data) {
+  if (!sheetReady() || (data && data.sample)) return;
+  if (type === 'med' || type === 'appt' || type === 'dose') state.queue = state.queue.filter(q => !(q.type === type && q.data.id === data.id));
+  state.queue.push({ qid: uid('q'), type, data: JSON.parse(JSON.stringify(data)), at: new Date().toISOString() });
+  if (state.queue.length > 3000) state.queue = state.queue.slice(-3000);
+  save(); setTimeout(flushQueue, 300);
+}
+async function callSheet(body, timeout = 25000) {
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), timeout);
+  try {
+    const r = await fetch(cfg().sheetUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ token: cfg().sheetToken, ...body }), signal: ctl.signal, redirect: 'follow' });
+    const j = await r.json(); if (!j.ok) throw new Error(j.error || 'erro na planilha'); return j;
+  } finally { clearTimeout(tm); }
+}
+async function flushQueue() {
+  if (syncing || !sheetReady() || !state.queue.length || !navigator.onLine) return renderStatus();
+  syncing = true; renderStatus();
+  try {
+    while (state.queue.length) {
+      const batch = state.queue.slice(0, 40);
+      const j = await callSheet({ action: 'push', items: batch });
+      const done = new Set(j.done || batch.map(b => b.qid));
+      state.queue = state.queue.filter(q => !done.has(q.qid));
+      state.lastSync = new Date().toISOString(); syncError = ''; save();
+      if (!j.done || !j.done.length) break;
+    }
+  } catch (e) { syncError = e.name === 'AbortError' ? 'demorou demais' : (e.message || 'sem conexão'); }
+  finally { syncing = false; renderStatus(); }
+}
+async function pullSheet(manual) {
+  if (!sheetReady() || !navigator.onLine) return;
+  try {
+    const j = await callSheet({ action: 'pull' });
+    let changed = false;
+    const merge = (list, remote, kind) => {
+      for (const r of remote || []) {
+        if (!r.id) continue;
+        const i = list.findIndex(x => x.id === r.id), l = list[i];
+        if (!l) { list.push({ ...r, createdAt: new Date().toISOString() }); changed = true; }
+        else if ((r.updatedAt || '') > (l.updatedAt || '')) { list[i] = { ...l, ...r, docId: l.docId, createdAt: l.createdAt }; changed = true; }
+      }
+    };
+    merge(state.meds, j.meds, 'med'); merge(state.appts, j.appts, 'appt');
+    state.lastPull = new Date().toISOString(); syncError = '';
+    save(); if (changed) { render(); toast('🔄 Atualizado com a planilha da família'); }
+    else if (manual) toast('✅ Planilha conferida: tudo em dia');
+  } catch (e) { syncError = e.message || 'sem conexão'; if (manual) toast('⚠️ Planilha: ' + syncError); }
+  renderStatus();
+}
+
+/* ---------- lembretes ---------- */
+const announced = new Set(JSON.parse(sessionStorage.getItem('am_announced') || '[]'));
+const snoozed = {}; let alarmIds = [];
+function checkReminders() {
+  const nm = nowMin();
+  const due = daySlots().filter(s => (s.st === 'agora' || s.st === 'atrasado') && nm >= toMin(s.time) && nm - toMin(s.time) <= 60
+    && !announced.has(s.id) && !(snoozed[s.id] > Date.now()));
+  if (!due.length) return;
+  due.forEach(s => announced.add(s.id)); sessionStorage.setItem('am_announced', JSON.stringify([...announced]));
+  alarmIds = due.map(s => s.id);
+  $('#alBody').innerHTML = due.map(s => `<div class="card" style="margin-bottom:8px"><div class="med-name">💊 ${esc(s.med.name)} ${esc(s.med.dose)}</div><div class="muted">${esc(s.med.instr)}</div></div>`).join('');
+  openModal('mAlarm'); alarmSpeak();
+  try { if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) {}
+  if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+    const body = due.map(s => `${s.med.name} ${s.med.dose}`).join(', ');
+    navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification('💊 Hora do remédio', { body, tag: 'dose', requireInteraction: true, icon: 'icons/icon-192.png' }) : new Notification('💊 Hora do remédio', { body }));
+  }
+}
+function alarmSpeak() {
+  const sl = daySlots().filter(s => alarmIds.includes(s.id));
+  speak(`${firstName()}, está na hora do remédio: ${sl.map(s => `${s.med.name}, ${s.med.dose}. ${s.med.instr || ''}`).join(' ')} Depois toque em Já tomei.`);
+}
+
+/* ---------- calendário do celular (.ics / Google) ---------- */
+const icsEsc = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+const icsDT = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+function icsFile(events) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Agenda Medica Familiar//PT-BR', 'CALSCALE:GREGORIAN'];
+  for (const e of events) {
+    L.push('BEGIN:VEVENT', `UID:${e.uid}@agenda-medica`, `DTSTAMP:${stamp}`, `DTSTART:${icsDT(e.start)}`, `DURATION:${e.dur || 'PT15M'}`,
+      `SUMMARY:${icsEsc(e.title)}`, `DESCRIPTION:${icsEsc(e.desc)}`);
+    if (e.loc) L.push(`LOCATION:${icsEsc(e.loc)}`);
+    if (e.rrule) L.push(`RRULE:${e.rrule}`);
+    for (const a of e.alarms || ['PT0M']) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', `TRIGGER:-${a}`, `DESCRIPTION:${icsEsc(e.title)}`, 'END:VALARM');
+    L.push('END:VEVENT');
+  }
+  L.push('END:VCALENDAR'); return L.join('\r\n');
+}
+const isAndroid = /android/i.test(navigator.userAgent);
+function gcalUrl(title, start, mins, details, loc, rrule) {
+  const end = new Date(start.getTime() + mins * 60000);
+  const p = new URLSearchParams({ action: 'TEMPLATE', text: title, dates: `${icsDT(start)}/${icsDT(end)}`, details: details || '', location: loc || '', ctz: 'America/Sao_Paulo' });
+  if (rrule) p.set('recur', 'RRULE:' + rrule);
+  return 'https://calendar.google.com/calendar/render?' + p.toString();
+}
+function medAlarm(id) {
+  const m = state.meds.find(x => x.id === id); if (!m) return;
+  const title = `💊 ${m.name} ${m.dose}`, desc = `${m.instr || ''}\n${cfg().patientName}`;
+  if (isAndroid) {
+    if (!navigator.onLine) { toast('Precisa de internet para criar o alarme na Google Agenda.'); return; }
+    const t = (m.times || [])[0]; if (!t) return;
+    if ((m.times || []).length > 1) toast(`Vou abrir um horário por vez. Depois repita para os outros: ${m.times.slice(1).join(', ')}`);
+    window.open(gcalUrl(title, parseLocal(`${dateKey()}T${t}`), 15, desc, '', 'FREQ=DAILY'), '_blank', 'noopener');
+  } else {
+    const ev = (m.times || []).map(t => ({ uid: `${m.id}-${t.replace(':', '')}`, start: parseLocal(`${dateKey()}T${t}`), title, desc, rrule: 'FREQ=DAILY', alarms: ['PT0M'] }));
+    downloadOrShare(new Blob([icsFile(ev)], { type: 'text/calendar' }), `alarme-${norm(m.name).replace(/\W+/g, '-')}.ics`);
+  }
+}
+function apptAlarm(id) {
+  const a = state.appts.find(x => x.id === id); if (!a) return; const d = parseLocal(a.date);
+  const title = `📅 ${a.type}: ${a.title}`, desc = `${a.prep ? 'Preparo: ' + a.prep + '\n' : ''}${a.doctor || ''}\n${cfg().patientName}`;
+  if (isAndroid) window.open(gcalUrl(title, d, 60, desc, a.location), '_blank', 'noopener');
+  else downloadOrShare(new Blob([icsFile([{ uid: a.id, start: d, dur: 'PT1H', title, desc, loc: a.location, alarms: ['P1D', 'PT2H'] }])], { type: 'text/calendar' }), `consulta-${dateKey(d)}.ics`);
+}
+
+/* ---------- arquivos ---------- */
+async function downloadOrShare(blob, name) {
+  try {
+    const file = new File([blob], name, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /android|iphone|ipad/i.test(navigator.userAgent)) { await navigator.share({ files: [file], title: name }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+function csv(kind) {
+  const q = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  let rows;
+  if (kind === 'vitals') {
+    rows = [['Data', 'Hora', 'Tipo', 'Sistólica', 'Diastólica', 'Pulso', 'Glicose (mg/dL)', 'Momento', 'Avaliação', 'Origem']];
+    for (const v of [...state.vitals].reverse()) { const d = new Date(v.at); rows.push([fmtD(dateKey(d)), hm(d), v.type === 'pressao' ? 'Pressão' : 'Glicose', v.sis ?? '', v.dia ?? '', v.pulso ?? '', v.val ?? '', v.context ?? '', v.label, v.origin]); }
+  } else {
+    rows = [['Data', 'Horário previsto', 'Remédio', 'Dose', 'Situação', 'Confirmado às', 'Origem']];
+    for (const d of [...state.doses].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)))
+      rows.push([fmtD(d.date), d.time, d.medName, d.dose, d.status === 'tomado' ? (d.late ? 'Tomado (atrasado)' : 'Tomado') : 'Desfeito', d.takenAt ? hm(new Date(d.takenAt)) : '', d.origin]);
+  }
+  const body = '\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n');
+  downloadOrShare(new Blob([body], { type: 'text/csv;charset=utf-8' }), `${kind === 'vitals' ? 'medidas' : 'remedios-tomados'}-${dateKey()}.csv`);
+}
+async function backup() {
+  const images = await IDB.all().catch(() => ({}));
+  const data = { app: 'agenda-medica-familiar', version: VERSION, exportedAt: new Date().toISOString(), state: { ...state, queue: [] }, images };
+  downloadOrShare(new Blob([JSON.stringify(data)], { type: 'application/json' }), `backup-agenda-medica-${dateKey()}.json`);
+  speak('Cópia de segurança pronta. Guarde em um lugar seguro, como o Google Drive.');
+}
+function restore(file) {
+  const r = new FileReader();
+  r.onload = async () => {
+    try {
+      const d = JSON.parse(r.result);
+      const s = d.app === 'agenda-medica-familiar' ? d.state : (Array.isArray(d.meds) ? d : null);
+      if (!s || !Array.isArray(s.meds)) throw new Error('formato');
+      if (!confirm('Substituir TODOS os dados deste celular pelos da cópia?')) return;
+      if (d.images) for (const [k, v] of Object.entries(d.images)) await IDB.put(k, v);
+      localStorage.setItem(LS_KEY, JSON.stringify(s)); state = load(); applyLook(); render(); closeModal('mCfg');
+      speak('Dados restaurados com sucesso!');
+    } catch (e) { alert('Este arquivo não é uma cópia válida da Agenda Médica.'); }
+  };
+  r.readAsText(file);
+}
+
+/* ---------- receita gerada (funciona offline) ---------- */
+const xml = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function wrap(s, n) { const w = String(s || '').split(/\s+/), out = []; let l = ''; for (const x of w) { if ((l + ' ' + x).trim().length > n) { out.push(l.trim()); l = x; } else l += ' ' + x; } if (l.trim()) out.push(l.trim()); return out; }
+function recipeSVG(m) {
+  const ins = wrap(m.instr, 52).slice(0, 3);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="580" viewBox="0 0 800 580" font-family="Arial, sans-serif">
+<rect width="800" height="580" fill="#fffdf7" stroke="#cbd5e1" stroke-width="4"/><rect width="800" height="96" fill="#0f766e"/>
+<text x="36" y="44" font-size="26" font-weight="bold" fill="#fff">RECEITUÁRIO — CÓPIA DIGITAL</text>
+<text x="36" y="76" font-size="17" fill="#ccfbf1">${xml([m.doctor, m.specialty, m.crm].filter(Boolean).join(' • '))}</text>
+<text x="36" y="140" font-size="19" font-weight="bold" fill="#1e293b">PACIENTE: ${xml(String(cfg().patientName).toUpperCase())}</text>
+<line x1="36" y1="152" x2="764" y2="152" stroke="#94a3b8" stroke-width="2"/>
+<text x="45" y="210" font-size="30" font-weight="bold" fill="#0f172a">${xml(String(m.name).toUpperCase())} ${xml(m.dose)}</text>
+${ins.map((l, i) => `<text x="60" y="${250 + i * 30}" font-size="22" fill="#334155">${xml(l)}</text>`).join('')}
+<text x="60" y="${262 + ins.length * 30}" font-size="20" font-weight="bold" fill="#0f766e">Horário(s): ${xml((m.times || []).join(' • '))}</text>
+<text x="400" y="540" font-size="14" text-anchor="middle" fill="#64748b">Gerada pelo app a partir do cadastro. Não substitui a receita original.</text></svg>`;
+  return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), box: { top: 29, left: 3, width: 94, height: Math.min(52, (ins.length * 30 + 118) / 5.8) } };
+}
+
+/* ---------- visualizador ---------- */
+let viewer = { docId: null, medId: null, zoom: 1, marking: false };
+async function openViewer({ docId, medId }) {
+  viewer = { docId: docId || null, medId: medId || null, zoom: 1, marking: false };
+  const doc = docId ? state.docs.find(d => d.id === docId) : null;
+  const med = state.meds.find(m => m.id === (medId || (doc && doc.medId)));
+  let src, box;
+  if (doc) { src = await IDB.get(doc.imageId).catch(() => null); box = doc.box; }
+  if (!src && med) { const g = recipeSVG(med); src = g.src; box = g.box; viewer.generated = true; } else viewer.generated = false;
+  $('#vwT').textContent = doc ? `${doc.kind}: ${doc.title}` : `Receita: ${med.name} ${med.dose}`;
+  $('#vwSub').textContent = [doc ? doc.specialty : med.specialty, doc ? doc.doctor : med.doctor, doc && doc.date ? fmtD(doc.date) : ''].filter(Boolean).join(' • ');
+  $('#vwImg').src = src || '';
+  $('#vwPaper').style.width = '100%';
+  setBox(box);
+  $('#vwMark').style.display = viewer.generated ? 'none' : '';
+  $('#vwDel').style.display = doc ? '' : 'none';
+  $('#vwHint').textContent = viewer.generated ? 'Esta é uma cópia gerada pelo app. Para guardar a foto da receita original, edite o remédio.' : 'Dica: use 🖍️ para marcar onde está a posologia.';
+  openModal('mView');
+}
+function setBox(b) { const h = $('#vwHl'); if (!b) { h.style.display = 'none'; return; } Object.assign(h.style, { display: 'block', top: b.top + '%', left: b.left + '%', width: b.width + '%', height: b.height + '%' }); }
+(function markingSetup() {
+  const paper = $('#vwPaper'); let start = null;
+  const pt = e => { const r = paper.getBoundingClientRect(); return { x: Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100)), y: Math.max(0, Math.min(100, (e.clientY - r.top) / r.height * 100)) }; };
+  paper.addEventListener('pointerdown', e => { if (!viewer.marking) return; e.preventDefault(); start = pt(e); paper.setPointerCapture(e.pointerId); });
+  paper.addEventListener('pointermove', e => { if (!start) return; const p = pt(e); setBox({ left: Math.min(start.x, p.x), top: Math.min(start.y, p.y), width: Math.abs(p.x - start.x), height: Math.abs(p.y - start.y) }); });
+  paper.addEventListener('pointerup', e => {
+    if (!start) return; const p = pt(e); const b = { left: Math.min(start.x, p.x), top: Math.min(start.y, p.y), width: Math.abs(p.x - start.x), height: Math.abs(p.y - start.y) }; start = null;
+    if (b.width < 3 || b.height < 2) return;
+    const doc = state.docs.find(d => d.id === viewer.docId); if (doc) { doc.box = b; save(); }
+    viewer.marking = false; $('#vwPort').classList.remove('marking'); $('#vwMark').textContent = '🖍️ Marcar posologia'; toast('✅ Destaque salvo');
+  });
+})();
+
+/* ---------- renderização ---------- */
+let currentTab = 'hoje';
+function render() {
+  renderHeader(); renderBanners(); renderToday(); renderAppts(); renderVitals(); renderDocs(); renderStatus(); renderDatalists();
+}
+async function renderHeader() {
+  $('#pName').textContent = cfg().patientName;
+  $('#pToday').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#hdrGroup').textContent = 'Grupo: ' + cfg().groupName;
+  const ph = await IDB.get('patient').catch(() => null);
+  $('#avatar').innerHTML = ph ? `<img src="${ph}" alt="Foto de ${esc(cfg().patientName)}">` : '👵';
+}
+function renderStatus() {
+  const on = navigator.onLine;
+  $('#status').classList.toggle('off', !on);
+  $('#statusTxt').textContent = on ? '🟢 Com internet' : '🟠 Sem internet — tudo fica salvo no celular';
+  const p = $('#syncPill');
+  if (!sheetReady()) { p.style.display = 'none'; return; }
+  p.style.display = 'inline-block';
+  p.textContent = syncing ? '🔄 Enviando...' : state.queue.length ? `⏳ ${state.queue.length} para enviar` : syncError ? '⚠️ Planilha com erro' : state.lastSync || state.lastPull ? `☁️ Planilha ok ${hm(new Date(state.lastSync > (state.lastPull || '') ? state.lastSync : state.lastPull))}` : '☁️ Planilha ligada';
+}
+function renderBanners() {
+  const out = [];
+  if (state.meds.some(m => m.sample) || state.appts.some(a => a.sample)) out.push(`<div class="banner b-info">ℹ️ O app está com <b>dados de exemplo</b>. Quando quiser começar de verdade: ⚙️ Ajustes → “Apagar dados de exemplo”.</div>`);
+  const late = daySlots().filter(s => s.st === 'atrasado');
+  if (late.length) out.push(`<div class="banner b-bad">❌ Remédio sem confirmação: ${late.map(s => `${esc(s.med.name)} das ${s.time}`).join(', ')}</div>`);
+  const low = lowStockMeds(); if (low.length) out.push(`<div class="banner b-warn">🛒 Está acabando: ${low.map(m => `${esc(m.name)} (${daysLeft(m)} dias)`).join(', ')}</div>`);
+  const exp = activeMeds().filter(recipeExpired); if (exp.length) out.push(`<div class="banner b-warn">📝 Receita vencida: ${exp.map(m => esc(m.name)).join(', ')}</div>`);
+  const nx = upcomingAppts()[0];
+  if (nx) { const d = parseLocal(nx.date), w = whenLabel(d); if (w === 'Hoje' || w === 'Amanhã') out.push(`<div class="banner b-warn">📅 ${w} às ${hm(d)}: ${esc(nx.title)}${nx.prep ? `<br>⚠️ Preparo: ${esc(nx.prep)}` : ''}</div>`); }
+  $('#banners').innerHTML = out.join('');
+}
+function renderToday() {
+  const sl = daySlots();
+  if (!sl.length) { $('#dosesBox').innerHTML = `<div class="card muted">Nenhum remédio cadastrado. Toque em “➕ Remédio”.</div>`; }
+  else {
+    const groups = {}; for (const s of sl) (groups[s.time] = groups[s.time] || []).push(s);
+    const lbl = { tomado: '<span class="tag tag-ok">✅ Tomado</span>', atrasado: '<span class="tag tag-bad">❌ Atrasado</span>', agora: '<span class="tag tag-warn">⏳ Está na hora</span>', depois: '<span class="tag">🕒 Mais tarde</span>', pendente: '<span class="tag">🕒 Pendente</span>' };
+    $('#dosesBox').innerHTML = Object.entries(groups).map(([t, list]) => {
+      const pend = list.filter(s => s.st !== 'tomado');
+      return `<div class="slot-h"><span class="t">⏰ ${t}</span>${pend.length > 1 ? `<button class="btn btn-ok btn-sm" data-act="takeSlot" data-id="${t}">✅ Tomei todos das ${t}</button>` : ''}</div>` +
+        list.map(s => {
+          const m = s.med, dl = daysLeft(m);
+          return `<article class="card med st-${s.st}">
+            <div>${lbl[s.st]}${m.specialty ? `<span class="tag">${esc(m.specialty)}</span>` : ''}${dl != null && dl <= 7 ? `<span class="tag tag-warn">🛒 ${dl} dias</span>` : ''}</div>
+            <div class="med-name">${esc(m.name)} <span style="font-weight:700">${esc(m.dose)}</span></div>
+            <div class="muted">${esc(m.instr)}</div>
+            ${s.st === 'tomado' ? `<div class="small muted" style="margin-top:4px">Confirmado às ${hm(new Date(s.rec.takenAt))}</div>` : ''}
+            <div class="acts">
+              ${s.st === 'tomado' ? `<button class="btn btn-2 btn-sm" data-act="undo" data-id="${s.id}">↺ Desfazer</button>` : `<button class="btn btn-ok" data-act="take" data-id="${s.id}">✅ JÁ TOMEI</button>`}
+              <button class="btn btn-2 btn-sm" data-act="viewMed" data-id="${m.id}">📄 Receita</button>
+              <button class="btn btn-2 btn-sm" data-act="medAlarm" data-id="${m.id}">⏰ Alarme</button>
+              <button class="btn btn-2 btn-sm" data-act="editMed" data-id="${m.id}" aria-label="Editar ${esc(m.name)}">✏️</button>
+            </div></article>`;
+        }).join('');
+    }).join('');
+  }
+  const inact = liveMeds().filter(m => m.active === false);
+  $('#inactiveBox').innerHTML = inact.length ? `<details class="card"><summary>⏸️ Remédios suspensos (${inact.length})</summary>${inact.map(m => `<div class="list-row"><span>${esc(m.name)} ${esc(m.dose)}</span><button class="btn btn-2 btn-sm" data-act="editMed" data-id="${m.id}">✏️ Editar</button></div>`).join('')}</details>` : '';
+}
+function apptCard(a, past) {
+  const d = parseLocal(a.date);
+  return `<article class="card"${past ? ' style="opacity:.75"' : ''}>
+    <div><span class="tag">${esc(a.type)}</span>${a.specialty ? `<span class="tag">${esc(a.specialty)}</span>` : ''}${past ? `<span class="tag">${esc(a.status || 'Passou')}</span>` : `<span class="tag tag-warn">${whenLabel(d)}</span>`}</div>
+    <h3 style="margin:6px 0;font-size:1.2rem">${esc(a.title)}</h3>
+    <div style="font-weight:800;color:var(--pri)">📅 ${esc(d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }))} às ${hm(d)}</div>
+    ${a.location ? `<div>📍 ${esc(a.location)}</div>` : ''}${a.doctor ? `<div class="small muted">👨‍⚕️ ${esc(a.doctor)}</div>` : ''}
+    ${a.prep && !past ? `<div class="prep">⚠️ Preparo: ${esc(a.prep)}</div>` : ''}
+    <div class="acts">
+      ${past ? '' : `<button class="btn btn-2 btn-sm" data-act="speakAppt" data-id="${a.id}">🔊 Ouvir</button><button class="btn btn-2 btn-sm" data-act="apptAlarm" data-id="${a.id}">⏰ Lembrete</button>`}
+      ${a.location && !past ? `<a class="btn btn-2 btn-sm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.location)}" target="_blank" rel="noopener">🗺️ Mapa</a>` : ''}
+      <button class="btn btn-2 btn-sm" data-act="editAppt" data-id="${a.id}" aria-label="Editar">✏️</button>
+    </div></article>`;
+}
+function renderAppts() {
+  const up = upcomingAppts(), past = pastAppts();
+  $('#apptsBox').innerHTML = (up.length ? up.map(a => apptCard(a)).join('') : `<div class="card muted">Nenhuma consulta ou exame marcado.</div>`) +
+    (past.length ? `<details class="card"><summary>🗂️ Anteriores (${past.length})</summary>${past.slice(0, 30).map(a => apptCard(a, true)).join('')}</details>` : '');
+}
+function chartSVG(points, series, lo, hi, refs) {
+  const W = 600, H = 190, P = 30, n = points.length; if (n < 2) return '<div class="muted small">O gráfico aparece a partir de 2 medições.</div>';
+  const x = i => P + i * (W - P * 2) / (n - 1), y = v => H - P - (v - lo) / (hi - lo) * (H - P * 2);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">`;
+  for (const r of refs) s += `<line x1="${P}" x2="${W - P}" y1="${y(r)}" y2="${y(r)}" stroke="var(--muted)" stroke-dasharray="6 6" stroke-width="1.5"/><text x="2" y="${y(r) + 4}" font-size="13" fill="var(--muted)">${r}</text>`;
+  for (const se of series) {
+    s += `<polyline fill="none" stroke="${se.color}" stroke-width="4" points="${points.map((p, i) => `${x(i)},${y(p[se.key])}`).join(' ')}"/>`;
+    s += points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[se.key])}" r="6" fill="${p.level === 'normal' ? se.color : 'var(--bad)'}"/>`).join('');
+  }
+  s += `<text x="${P}" y="${H - 6}" font-size="13" fill="var(--muted)">${fmtD(dateKey(new Date(points[0].at)))}</text><text x="${W - P}" y="${H - 6}" font-size="13" text-anchor="end" fill="var(--muted)">${fmtD(dateKey(new Date(points[n - 1].at)))}</text>`;
+  return s + '</svg>';
+}
+function renderVitals() {
+  const bp = state.vitals.find(v => v.type === 'pressao'), g = state.vitals.find(v => v.type === 'glicose');
+  $('#vitalCards').innerHTML = `
+    <div class="card"><div class="muted" style="font-weight:800">Última pressão</div>
+      ${bp ? `<div class="big">${bp.sis} x ${bp.dia}</div><div class="lv-${bp.level}">${bp.level === 'normal' ? '😊' : '⚠️'} ${esc(bp.label)} — “${sayBP(bp.sis, bp.dia)}”</div>
+      <div class="small muted">💓 Pulso: ${bp.pulso ? bp.pulso + ' bpm' : 'não informado'} • ${fmtDT(bp.at)}</div>` : '<div class="muted" style="margin-top:8px">Nenhuma medição ainda.</div>'}</div>
+    <div class="card"><div class="muted" style="font-weight:800">Última glicose</div>
+      ${g ? `<div class="big">${g.val} <span style="font-size:1rem">mg/dL</span></div><div class="lv-${g.level}">${g.level === 'normal' ? '😊' : '⚠️'} ${esc(g.label)}</div>
+      <div class="small muted">${esc(g.context)} • ${fmtDT(g.at)}</div>` : '<div class="muted" style="margin-top:8px">Nenhuma medição ainda.</div>'}</div>`;
+  const bps = state.vitals.filter(v => v.type === 'pressao').slice(0, 14).reverse(), gs = state.vitals.filter(v => v.type === 'glicose').slice(0, 14).reverse();
+  $('#chartBox').innerHTML = `<h3 style="font-size:1.05rem">📈 Pressão (últimas ${bps.length})</h3>${chartSVG(bps, [{ key: 'sis', color: 'var(--pri)' }, { key: 'dia', color: '#7c3aed' }], 40, 200, [T().sisMax, T().diaMax])}
+    <h3 style="font-size:1.05rem;margin-top:14px">📈 Glicose (últimas ${gs.length})</h3>${chartSVG(gs, [{ key: 'val', color: 'var(--warn)' }], 40, 320, [T().gMin, T().gPos])}`;
+  $('#vitalHist').innerHTML = state.vitals.length ? state.vitals.slice(0, 200).map(v => `<div class="list-row"><div>
+      <b>${v.type === 'pressao' ? `❤️ ${v.sis}x${v.dia}${v.pulso ? ` • 💓 ${v.pulso}` : ''}` : `🩸 ${v.val} mg/dL • ${esc(v.context)}`}</b>
+      <div class="small muted">${fmtDT(v.at)} • <span class="lv-${v.level}">${esc(v.label)}</span></div></div>
+      <button class="btn btn-2 btn-sm" data-act="delVital" data-id="${v.id}" aria-label="Apagar medição">🗑️</button></div>`).join('') : '<div class="muted" style="padding:10px">Sem medições.</div>';
+}
+function allDocs() {
+  const docs = state.docs.map(d => ({ ...d, _doc: true }));
+  const withDoc = new Set(state.docs.filter(d => d.medId).map(d => d.medId));
+  for (const m of liveMeds()) if (!withDoc.has(m.id)) docs.push({ id: 'gen_' + m.id, kind: 'Receita', title: `${m.name} ${m.dose}`, specialty: m.specialty, doctor: m.doctor, medId: m.id, _gen: true });
+  return docs;
+}
+function renderDocs() {
+  const docs = allDocs(), fs = $('#fSpec'), fd = $('#fDoc'), cs = fs.value || '', cd = fd.value || '';
+  const specs = [...new Set(docs.map(d => d.specialty).filter(Boolean))].sort(), doctors = [...new Set(docs.map(d => d.doctor).filter(Boolean))].sort();
+  fs.innerHTML = `<option value="">Todas as especialidades</option>` + specs.map(s => `<option ${s === cs ? 'selected' : ''}>${esc(s)}</option>`).join('');
+  fd.innerHTML = `<option value="">Todos os médicos</option>` + doctors.map(s => `<option ${s === cd ? 'selected' : ''}>${esc(s)}</option>`).join('');
+  const list = docs.filter(d => (!fs.value || d.specialty === fs.value) && (!fd.value || d.doctor === fd.value)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  $('#docsBox').innerHTML = list.length ? list.map(d => {
+    const m = d.medId && state.meds.find(x => x.id === d.medId);
+    return `<article class="card"><div><span class="tag">${esc(d.kind)}</span>${d.specialty ? `<span class="tag">${esc(d.specialty)}</span>` : ''}${d._gen ? '<span class="tag">cópia digital</span>' : '<span class="tag tag-ok">📷 foto</span>'}</div>
+      <h3 style="margin:6px 0;font-size:1.15rem">${esc(d.title)}</h3>
+      ${d.doctor ? `<div class="small muted">👨‍⚕️ ${esc(d.doctor)}</div>` : ''}${d.date ? `<div class="small muted">📅 ${fmtD(d.date)}</div>` : ''}${m ? `<div class="small muted">📋 ${esc(m.instr)}</div>` : ''}
+      <div class="acts"><button class="btn btn-ok" data-act="${d._gen ? 'viewMed' : 'viewDoc'}" data-id="${d._gen ? d.medId : d.id}">👁️ Ver documento</button></div></article>`;
+  }).join('') : '<div class="card muted">Nenhum documento com esse filtro.</div>';
+}
+function renderDatalists() {
+  const sp = new Set(), dc = new Set();
+  for (const x of [...state.meds, ...state.appts, ...state.docs]) { if (x.specialty) sp.add(x.specialty); if (x.doctor) dc.add(x.doctor); }
+  $('#dlSpec').innerHTML = [...sp].map(s => `<option value="${esc(s)}">`).join('');
+  $('#dlDoc').innerHTML = [...dc].map(s => `<option value="${esc(s)}">`).join('');
+}
+function switchTab(t) {
+  currentTab = t;
+  for (const k of ['hoje', 'medidas', 'docs']) { $('#view-' + k).style.display = k === t ? '' : 'none'; $('#tab-' + k).setAttribute('aria-selected', k === t); }
+  window.scrollTo({ top: 0 });
+}
+function applyLook() {
+  document.body.classList.toggle('hc', !!cfg().contrast);
+  document.documentElement.style.setProperty('--fs', cfg().fontScale || 1);
+  document.querySelector('meta[name=theme-color]').content = cfg().contrast ? '#000000' : '#0f766e';
+}
+
+/* ---------- modais ---------- */
+let lastFocus = null;
+function openModal(id) { lastFocus = document.activeElement; const m = $('#' + id); m.classList.add('open'); setTimeout(() => (m.querySelector('input:not([type=hidden]),select,button') || m).focus?.(), 50); }
+function closeModal(id) { const m = id ? $('#' + id) : document.querySelector('.modal.open:last-of-type'); if (m) m.classList.remove('open'); lastFocus?.focus?.(); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => el.style.display = 'none', 3500); }
+
+function timeRow(v = '') { return `<div class="row"><input class="fc" type="time" name="time" value="${esc(v)}" required /><button type="button" class="btn btn-2 btn-sm" data-act="rmTime" aria-label="Remover horário">✕</button></div>`; }
+function openMedForm(id) {
+  const m = id ? state.meds.find(x => x.id === id) : null, f = $('#fMed');
+  f.reset();
+  $('#mMedT').textContent = m ? '✏️ Editar remédio' : '➕ Novo remédio';
+  for (const k of ['id', 'name', 'dose', 'instr', 'specialty', 'doctor', 'crm', 'recipeValid']) f.elements[k].value = m ? (m[k] || '') : '';
+  f.elements.perDose.value = m ? (m.perDose ?? 1) : 1;
+  f.elements.stockCount.value = m && stockNow(m) != null ? stockNow(m) : '';
+  f.elements.suspended.checked = m ? m.active === false : false;
+  $('#medActiveWrap').style.display = m ? '' : 'none';
+  $('#timesBox').innerHTML = (m ? m.times : ['08:00']).map(timeRow).join('');
+  $('#medExtra').innerHTML = m ? `<button type="button" class="btn btn-bad btn-sm" data-act="delMed" data-id="${m.id}">🗑️ Excluir remédio</button>` : '';
+  openModal('mMed');
+}
+async function saveMedForm(e) {
+  e.preventDefault(); const f = e.target, fd = new FormData(f);
+  const times = [...new Set([...f.querySelectorAll('input[name=time]')].map(i => i.value).filter(Boolean))].sort();
+  if (!times.length) { alert('Informe pelo menos um horário.'); return; }
+  const id = fd.get('id'), old = id ? state.meds.find(m => m.id === id) : null, now = new Date().toISOString();
+  const m = old || { id: uid('m'), createdAt: now, active: true };
+  Object.assign(m, { name: fd.get('name').trim(), dose: fd.get('dose').trim(), times, instr: fd.get('instr').trim(), perDose: num(fd.get('perDose')) || 1,
+    specialty: fd.get('specialty').trim(), doctor: fd.get('doctor').trim(), crm: fd.get('crm').trim(), recipeValid: fd.get('recipeValid'),
+    active: old ? !f.elements.suspended.checked : true, updatedAt: now, sample: false });
+  const sc = num(fd.get('stockCount')), cur = old ? stockNow(old) : null;
+  if (sc == null) { m.stockCount = null; } else if (sc !== cur) { m.stockCount = sc; m.stockDate = now; }
+  const file = f.elements.photo.files[0];
+  if (file) {
+    try {
+      const data = await compressImage(file), imageId = uid('img'); await IDB.put(imageId, data);
+      let doc = state.docs.find(d => d.medId === m.id && d.kind === 'Receita');
+      if (doc) { if (doc.imageId) IDB.del(doc.imageId); Object.assign(doc, { imageId, box: null, date: dateKey() }); }
+      else state.docs.push(doc = { id: uid('doc'), kind: 'Receita', title: `${m.name} ${m.dose}`, specialty: m.specialty, doctor: m.doctor, date: dateKey(), medId: m.id, imageId, box: null });
+    } catch (err) { alert('Não consegui ler a foto. Tente outra.'); return; }
+  }
+  if (!old) state.meds.push(m);
+  enqueue('med', m); save(); render(); closeModal('mMed'); speak(old ? 'Remédio atualizado.' : 'Novo remédio cadastrado com sucesso!');
+}
+function openApptForm(id) {
+  const a = id ? state.appts.find(x => x.id === id) : null, f = $('#fAppt'); f.reset();
+  $('#mApptT').textContent = a ? '✏️ Editar compromisso' : '📅 Agendar consulta ou exame';
+  for (const k of ['id', 'type', 'title', 'specialty', 'doctor', 'date', 'location', 'prep', 'status']) if (f.elements[k]) f.elements[k].value = a ? (a[k] || '') : '';
+  if (!a) { f.elements.type.value = 'Consulta'; f.elements.status.value = 'Agendada'; }
+  $('#apptStatusWrap').style.display = a ? '' : 'none';
+  $('#apptExtra').innerHTML = a ? `<button type="button" class="btn btn-bad btn-sm" data-act="delAppt" data-id="${a.id}">🗑️ Excluir</button>` : '';
+  openModal('mAppt');
+}
+function saveApptForm(e) {
+  e.preventDefault(); const fd = new FormData(e.target), id = fd.get('id');
+  const a = (id && state.appts.find(x => x.id === id)) || { id: uid('a') };
+  for (const k of ['type', 'title', 'specialty', 'doctor', 'date', 'location', 'prep']) a[k] = String(fd.get(k) || '').trim();
+  a.status = id ? fd.get('status') : 'Agendada'; a.updatedAt = new Date().toISOString(); a.sample = false;
+  if (!id) state.appts.push(a);
+  enqueue('appt', a); save(); render(); closeModal('mAppt'); speak('Compromisso salvo na agenda.');
+}
+function openVitalForm(type) {
+  const f = $('#fVital'); f.reset(); f.elements.type.value = type;
+  $('#mVitalT').textContent = type === 'pressao' ? '❤️ Registrar pressão' : '🩸 Registrar glicose';
+  $('#vP').style.display = type === 'pressao' ? '' : 'none'; $('#vG').style.display = type === 'glicose' ? '' : 'none';
+  const h = new Date().getHours(); f.elements.context.value = h < 10 ? 'Em jejum' : h >= 21 ? 'Antes de dormir' : 'Após refeição';
+  openModal('mVital');
+}
+function saveVitalForm(e) {
+  e.preventDefault(); const f = e.target, type = f.elements.type.value;
+  if (type === 'pressao') {
+    let s = num(f.elements.sis.value), d = num(f.elements.dia.value); const p = num(f.elements.pulso.value);
+    if (s != null && s < 30) s *= 10; if (d != null && d < 20) d *= 10;
+    if (!s || !d || s < 60 || s > 260 || d < 30 || d > 160 || s <= d) { alert('Confira os números da pressão. Exemplo: 120 em cima e 80 embaixo.'); return; }
+    closeModal('mVital'); addVital({ type, sis: s, dia: d, pulso: p }, 'Manual');
+  } else {
+    const v = num(f.elements.val.value); if (!v || v < 20 || v > 600) { alert('Confira o valor da glicose.'); return; }
+    closeModal('mVital'); addVital({ type, val: v, context: f.elements.context.value }, 'Manual');
+  }
+}
+function openDocForm() {
+  const f = $('#fDocForm'); f.reset(); f.elements.date.value = dateKey();
+  $('#docMedSel').innerHTML = '<option value="">— nenhum —</option>' + liveMeds().map(m => `<option value="${m.id}">${esc(m.name)} ${esc(m.dose)}</option>`).join('');
+  openModal('mDoc');
+}
+async function saveDocForm(e) {
+  e.preventDefault(); const fd = new FormData(e.target), file = e.target.elements.photo.files[0]; if (!file) return;
+  try {
+    const data = await compressImage(file), imageId = uid('img'); await IDB.put(imageId, data);
+    state.docs.push({ id: uid('doc'), kind: fd.get('kind'), title: fd.get('title').trim(), specialty: fd.get('specialty').trim(), doctor: fd.get('doctor').trim(), date: fd.get('date'), medId: fd.get('medId') || null, imageId, box: null });
+    save(); render(); closeModal('mDoc'); speak('Documento guardado no celular.');
+  } catch (err) { alert('Não consegui ler a foto. Tente outra.'); }
+}
+function openSettings() {
+  const f = $('#fCfg'), c = cfg();
+  for (const k of ['patientName', 'groupName', 'groupLink', 'sendMode', 'notify', 'sheetUrl', 'sheetToken']) f.elements[k].value = c[k] || '';
+  f.elements.fontScale.value = String(c.fontScale || 1); f.elements.contrast.checked = !!c.contrast;
+  for (const k of ['sisMax', 'diaMax', 'sisMin', 'diaMin', 'gMin', 'gJejum', 'gPos']) f.elements['t_' + k].value = c.targets[k];
+  $('#sheetInfo').textContent = sheetReady() ? `Última sincronização: ${state.lastSync ? fmtDT(state.lastSync) : 'ainda não'} • Na fila: ${state.queue.length}${syncError ? ' • Erro: ' + syncError : ''}` : 'Planilha não ligada. Veja o guia de instalação.';
+  $('#aboutInfo').textContent = `Versão ${VERSION} • ${state.meds.length} remédios • ${state.vitals.length} medições • ${state.docs.length} documentos`;
+  openModal('mCfg');
+}
+async function saveSettings(e) {
+  e.preventDefault(); const f = e.target, c = cfg(); const wasReady = sheetReady();
+  for (const k of ['patientName', 'groupName', 'groupLink', 'sendMode', 'notify']) c[k] = f.elements[k].value.trim();
+  c.sheetUrl = f.elements.sheetUrl.value.trim(); c.sheetToken = f.elements.sheetToken.value.trim();
+  c.fontScale = Number(f.elements.fontScale.value) || 1; c.contrast = f.elements.contrast.checked;
+  for (const k of ['sisMax', 'diaMax', 'sisMin', 'diaMin', 'gMin', 'gJejum', 'gPos']) { const v = num(f.elements['t_' + k].value); if (v) c.targets[k] = v; }
+  const ph = $('#cfgPhoto').files[0]; if (ph) { try { await IDB.put('patient', await compressImage(ph, 400, 0.8)); } catch (err) {} }
+  if (c.sendMode === 'automatico' && !sheetReady()) { c.sendMode = 'compartilhar'; alert('O envio automático só funciona depois de ligar a planilha. Deixei no modo “Pelo WhatsApp do celular”.'); }
+  save(); applyLook(); render(); closeModal('mCfg'); speak('Ajustes salvos.');
+  if (!wasReady && sheetReady()) {
+    if (state.meds.some(m => m.sample) && confirm('Planilha ligada! Quer apagar os dados de exemplo agora, para não misturar?')) clearSamples(true);
+    pushAll(); pullSheet(true);
+  }
+}
+function clearSamples(silent) {
+  if (!silent && !confirm('Apagar os remédios, consultas e medições de EXEMPLO? Os seus dados continuam.')) return;
+  state.meds = state.meds.filter(m => !m.sample); state.appts = state.appts.filter(a => !a.sample);
+  state.vitals = state.vitals.filter(v => !v.sample); state.doses = state.doses.filter(d => !d.sample);
+  save(); render(); toast('🧹 Exemplos apagados');
+}
+function pushAll() {
+  if (!sheetReady()) { toast('Ligue a planilha primeiro.'); return; }
+  for (const m of state.meds) enqueue('med', m); for (const a of state.appts) enqueue('appt', a);
+  for (const d of state.doses) enqueue('dose', d); for (const v of [...state.vitals].reverse()) if (!state.queue.some(q => q.data.id === v.id)) enqueue('vital', v);
+  toast(`⬆️ ${state.queue.length} registros na fila para a planilha`);
+}
+
+/* ---------- ações (delegação de cliques) ---------- */
+let deferredInstall = null;
+const ACT = {
+  tab: id => switchTab(id),
+  voice: () => toggleVoice(),
+  fontUp: () => { const steps = [1, 1.15, 1.3, 1.45]; const i = steps.indexOf(cfg().fontScale); cfg().fontScale = steps[(i + 1) % steps.length]; save(); applyLook(); toast('Tamanho da letra: ' + ['normal', 'grande', 'muito grande', 'enorme'][(i + 1) % steps.length]); },
+  contrast: () => { cfg().contrast = !cfg().contrast; save(); applyLook(); },
+  openSettings, close: (id, el) => closeModal(el.closest('.modal').id),
+  take: id => markTaken([id]), undo: id => undoTaken(id),
+  takeSlot: t => markTaken(daySlots().filter(s => s.time === t && s.st !== 'tomado').map(s => s.id)),
+  alarmTaken: () => markTaken(alarmIds), alarmSpeak,
+  snooze: () => { for (const id of alarmIds) { snoozed[id] = Date.now() + 600000; announced.delete(id); } sessionStorage.setItem('am_announced', JSON.stringify([...announced])); closeModal('mAlarm'); speak('Combinado, eu lembro de novo em 10 minutos.'); },
+  speakMeds, speakVitals, help: speakHelp,
+  speakAppt: id => { const a = state.appts.find(x => x.id === id); if (!a) return; const d = parseLocal(a.date); speak(`${a.type}: ${a.title}. ${whenLabel(d)}, ${longDate(d)}, às ${sayTime(hm(d))}. ${a.location ? 'Local: ' + a.location + '.' : ''} ${a.prep ? 'Preparo: ' + a.prep : ''}`); },
+  newMed: () => openMedForm(), editMed: id => openMedForm(id),
+  addTime: () => { if ($('#timesBox').children.length < 8) $('#timesBox').insertAdjacentHTML('beforeend', timeRow('')); },
+  rmTime: (id, el) => { if ($('#timesBox').children.length > 1) el.closest('.row').remove(); },
+  delMed: id => { const m = state.meds.find(x => x.id === id); if (!m || !confirm(`Excluir ${m.name}? O histórico de doses continua guardado.`)) return; m.deleted = true; m.active = false; m.updatedAt = new Date().toISOString(); enqueue('med', m); save(); render(); closeModal('mMed'); },
+  newAppt: () => openApptForm(), editAppt: id => openApptForm(id),
+  delAppt: id => { const a = state.appts.find(x => x.id === id); if (!a || !confirm('Excluir este compromisso?')) return; a.deleted = true; a.status = 'Cancelada'; a.updatedAt = new Date().toISOString(); enqueue('appt', a); save(); render(); closeModal('mAppt'); },
+  medAlarm, apptAlarm,
+  newVital: t => openVitalForm(t),
+  delVital: id => { if (!confirm('Apagar esta medição?')) return; const v = state.vitals.find(x => x.id === id); state.vitals = state.vitals.filter(x => x.id !== id); if (v) enqueue('vitalDel', { id }); save(); render(); },
+  newDoc: openDocForm,
+  viewMed: id => openViewer({ medId: id }), viewDoc: id => openViewer({ docId: id }),
+  zoom: d => { const z = Number(d); viewer.zoom = z === 0 ? 1 : Math.max(1, Math.min(4, viewer.zoom + z)); $('#vwPaper').style.width = viewer.zoom * 100 + '%'; },
+  markBox: () => { viewer.marking = !viewer.marking; $('#vwPort').classList.toggle('marking', viewer.marking); $('#vwMark').textContent = viewer.marking ? '✋ Arraste sobre a posologia' : '🖍️ Marcar posologia'; if (viewer.marking) { viewer.zoom = 1; $('#vwPaper').style.width = '100%'; } },
+  speakDoc: () => {
+    const doc = state.docs.find(d => d.id === viewer.docId), m = state.meds.find(x => x.id === (viewer.medId || (doc && doc.medId)));
+    let t = doc ? `${doc.kind}: ${doc.title}. ${doc.doctor ? 'Médico: ' + doc.doctor + '.' : ''} ` : '';
+    if (m) t += `Receita de ${m.doctor || 'seu médico'}. ${m.name}, ${m.dose}. ${m.instr || ''} Horários: ${(m.times || []).map(sayTime).join(' e ')}.`;
+    speak(t || 'Documento sem descrição.');
+  },
+  delDoc: () => { const d = state.docs.find(x => x.id === viewer.docId); if (!d || !confirm('Apagar este documento do celular?')) return; if (d.imageId) IDB.del(d.imageId); state.docs = state.docs.filter(x => x.id !== d.id); save(); render(); closeModal('mView'); },
+  report: () => notifyFamily(buildReport(), 'normal', 'boletim'),
+  shareSend: () => {
+    const text = shareText;
+    if (navigator.share) navigator.share({ text }).catch(() => {});
+    else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    closeModal('mShare');
+  },
+  shareGroup: () => { copyText(shareText); window.open(cfg().groupLink, '_blank', 'noopener'); toast('📋 Mensagem copiada. No grupo, toque e segure no campo de texto e escolha “Colar”.'); closeModal('mShare'); },
+  testSheet: async () => {
+    const f = $('#fCfg'); const url = f.elements.sheetUrl.value.trim(), tk = f.elements.sheetToken.value.trim();
+    if (!url || !tk) { toast('Preencha o endereço e o código.'); return; }
+    const bak = { u: cfg().sheetUrl, t: cfg().sheetToken }; cfg().sheetUrl = url; cfg().sheetToken = tk;
+    $('#sheetInfo').textContent = '🔌 Testando...';
+    try { const j = await callSheet({ action: 'ping' }); $('#sheetInfo').textContent = `✅ Conectado à planilha de ${j.paciente || 'paciente'}. Toque em Salvar ajustes.`; }
+    catch (e) { $('#sheetInfo').textContent = '❌ Não conectou: ' + (e.message || e) + '. Confira o endereço (termina em /exec) e o código.'; }
+    finally { cfg().sheetUrl = bak.u; cfg().sheetToken = bak.t; }
+  },
+  syncNow: async () => { await flushQueue(); await pullSheet(true); openSettings(); },
+  pushAll,
+  askNotif: async () => {
+    if (!('Notification' in window)) { toast('Este celular não permite avisos para este app. No iPhone, instale o app na Tela de Início primeiro.'); return; }
+    const p = await Notification.requestPermission(); toast(p === 'granted' ? '🔔 Avisos permitidos' : 'Avisos não permitidos');
+  },
+  backup, csv: k => csv(k), clearSamples: () => clearSamples(false),
+  install: async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; $('#btnInstall').style.display = 'none'; }
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const fn = ACT[el.dataset.act]; if (!fn) return;
+  if (el.tagName !== 'LABEL') e.preventDefault();
+  fn(el.dataset.id, el, e);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = [...document.querySelectorAll('.modal.open')].pop(); if (m && m.id !== 'mAlarm') m.classList.remove('open'); } });
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'mAlarm') m.classList.remove('open'); }));
+$('#fMed').addEventListener('submit', saveMedForm);
+$('#fAppt').addEventListener('submit', saveApptForm);
+$('#fVital').addEventListener('submit', saveVitalForm);
+$('#fDocForm').addEventListener('submit', saveDocForm);
+$('#fCfg').addEventListener('submit', saveSettings);
+$('#fSpec').addEventListener('change', renderDocs); $('#fDoc').addEventListener('change', renderDocs);
+$('#restoreInput').addEventListener('change', e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; });
+
+/* ---------- link de conexão (#conectar=...) vindo da planilha ---------- */
+function decodeConnect(str) {
+  try {
+    const m = String(str).match(/conectar=([A-Za-z0-9_\-=]+)/); if (!m) return null;
+    const b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(m[1].length / 4) * 4, '='));
+    const j = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
+    return j && j.u && j.t ? j : null;
+  } catch (e) { return null; }
+}
+function applyConnect(j) {
+  const c = cfg(); c.sheetUrl = j.u; c.sheetToken = j.t;
+  if (j.n) c.patientName = j.n; if (j.g) c.groupName = j.g; if (j.l) c.groupLink = j.l;
+  c.sendMode = 'automatico'; save();
+}
+const pendingConnect = decodeConnect(location.hash);
+if (pendingConnect) history.replaceState(null, '', location.pathname + location.search);
+
+/* ---------- assistente de configuração inicial ---------- */
+const WZ = { step: 0, mode: null, sample: 'vazio', conn: '', steps: ['inicio', 'quem', 'leitura', 'planilha', 'remedios', 'permissoes', 'pronto'] };
+function openWizard() { WZ.step = 0; WZ.mode = sheetReady() ? 'link' : null; $('#wizard').classList.add('open'); renderWizard(); }
+function renderWizard() {
+  const c = cfg(), st = WZ.steps[WZ.step], n = WZ.steps.length;
+  $('#wzProg').innerHTML = WZ.steps.map((_, i) => `<span class="${i <= WZ.step ? 'on' : ''}"></span>`).join('');
+  $('#wzBackBtn').style.visibility = WZ.step ? 'visible' : 'hidden';
+  $('#wzNextBtn').textContent = st === 'inicio' ? 'Começar ➡️' : st === 'pronto' ? '✅ Abrir a agenda' : 'Próximo ➡️';
+  const step = `<div class="small muted">Passo ${WZ.step} de ${n - 1}</div>`;
+  let h = '';
+  if (st === 'inicio') h = `<div style="text-align:center;font-size:4rem;margin-top:20px">❤️</div>
+    <h2 style="text-align:center">Bem-vindo à Agenda Médica Familiar</h2>
+    <p class="muted" style="text-align:center">Vamos deixar tudo pronto em poucos passos. Leva uns 5 minutos.<br>Dá para mudar tudo depois em ⚙️ Ajustes.</p>
+    ${sheetReady() ? `<div class="banner b-info">✅ Este celular já recebeu a ligação com a planilha${c.patientName ? ' de <b>' + esc(c.patientName) + '</b>' : ''}.</div>` : ''}`;
+  if (st === 'quem') h = `${step}<h2>👤 Quem vai usar o app?</h2>
+    <div class="fg"><label>Nome (como gosta de ser chamada)</label><input class="fc" id="wzName" value="${esc(c.patientName)}" placeholder="Ex.: Dona Maria" /></div>
+    <div class="fg"><label>Foto (opcional)</label><input class="fc" type="file" accept="image/*" id="wzPhoto" /><div class="hint">A foto fica só neste celular.</div></div>`;
+  if (st === 'leitura') h = `${step}<h2>👁️ Do jeito que fica melhor de ler</h2>
+    <p class="muted">Toque no tamanho de letra mais confortável:</p>
+    <div class="fsbtns">${[[1, 'Normal'], [1.15, 'Grande'], [1.3, 'Muito grande'], [1.45, 'Enorme']].map(([v, l]) => `<button class="opt ${c.fontScale == v ? 'sel' : ''}" data-act="wzFont" data-id="${v}" style="font-size:${v}rem">Aa ${l}</button>`).join('')}</div>
+    <button class="opt ${c.contrast ? 'sel' : ''}" data-act="wzContrast"><b>${c.contrast ? '✅' : '⬜'} Alto contraste</b>Fundo preto e letra amarela, para quem enxerga pouco.</button>
+    <button class="btn btn-2 btn-wide" data-act="wzVoice">🔊 Testar a voz do app</button>`;
+  if (st === 'planilha') h = `${step}<h2>📊 Ligar com a família</h2>
+    <p class="muted">A planilha guarda o histórico e avisa os filhos (notificação, e-mail). É opcional, mas recomendado.</p>
+    ${sheetReady() && WZ.mode === 'link' ? `<div class="banner b-info">✅ Ligado à planilha. ${WZ.conn || ''}</div>` : ''}
+    <button class="opt ${WZ.mode === 'link' ? 'sel' : ''}" data-act="wzMode" data-id="link"><b>📲 Recebi o link de conexão</b>Alguém da família já criou a planilha e mandou o link.</button>
+    ${WZ.mode === 'link' && !sheetReady() ? `<div class="card"><div class="fg"><label>Cole aqui o link recebido</label><textarea class="fc" id="wzLink" rows="3" placeholder="https://.../#conectar=..."></textarea></div>
+      <details><summary>Tenho endereço e código separados</summary><div class="fg"><label>Endereço (termina em /exec)</label><input class="fc" id="wzUrl" inputmode="url" /></div><div class="fg"><label>Código de acesso</label><input class="fc" id="wzTok" autocomplete="off" /></div></details>
+      <button class="btn btn-ok btn-wide" data-act="wzConnect">🔌 Ligar</button><div class="hint" id="wzConnInfo"></div></div>` : ''}
+    <button class="opt ${WZ.mode === 'criar' ? 'sel' : ''}" data-act="wzMode" data-id="criar"><b>🆕 Criar a planilha da família</b>Para quem cuida: cria a planilha na sua conta Google.</button>
+    ${WZ.mode === 'criar' ? `<div class="card">${MODELO_PLANILHA_ID
+      ? `<ol style="padding-left:20px;margin:0 0 10px"><li>Toque no botão abaixo e entre na sua conta Google.</li><li>Confirme <b>“Fazer uma cópia”</b>.</li><li>Na planilha, abra o menu <b>❤️ Agenda Médica → Instalar</b> e siga as instruções.</li><li>No fim, use <b>📲 Conectar celular</b>: o link configura este app sozinho.</li></ol>
+         <a class="btn btn-ok btn-wide" href="https://docs.google.com/spreadsheets/d/${MODELO_PLANILHA_ID}/copy" target="_blank" rel="noopener">📊 Criar a planilha agora</a>`
+      : `A planilha-modelo ainda não foi publicada. Siga o guia de instalação (Parte 2) ou peça o link de conexão a quem administra o app.`}
+      <div class="hint">Você pode continuar o assistente e ligar a planilha depois em ⚙️ Ajustes.</div></div>` : ''}
+    <button class="opt ${WZ.mode === 'pular' ? 'sel' : ''}" data-act="wzMode" data-id="pular"><b>⏭️ Usar só neste celular, por enquanto</b>Tudo fica salvo aqui. Dá para ligar depois.</button>
+    <fieldset style="margin-top:10px"><legend>👨‍👩‍👧 Grupo da família no WhatsApp (opcional)</legend>
+      <div class="fg"><label>Nome do grupo</label><input class="fc" id="wzGroup" value="${esc(c.groupName)}" /></div>
+      <div class="fg" style="margin:0"><label>Link de convite do grupo</label><input class="fc" id="wzGroupLink" value="${esc(c.groupLink)}" inputmode="url" placeholder="https://chat.whatsapp.com/..." /></div></fieldset>`;
+  if (st === 'remedios') h = `${step}<h2>💊 Como quer começar?</h2>
+    <button class="opt ${WZ.sample === 'vazio' ? 'sel' : ''}" data-act="wzSample" data-id="vazio"><b>✨ Começar do zero (recomendado)</b>${sheetReady() ? 'Os remédios e consultas cadastrados na planilha aparecem sozinhos.' : 'Depois toque em “➕ Remédio” para cadastrar.'}</button>
+    <button class="opt ${WZ.sample === 'exemplo' ? 'sel' : ''}" data-act="wzSample" data-id="exemplo"><b>🧪 Ver com exemplos</b>Mostra remédios e consultas de mentira para conhecer o app. Apague depois em ⚙️ Ajustes.</button>`;
+  if (st === 'permissoes') h = `${step}<h2>🔔 Permissões do celular</h2>
+    <p class="muted">Toque em cada botão e responda <b>Permitir</b>.</p>
+    <button class="opt" data-act="askNotif"><b>🔔 Avisos na tela</b>Para o alarme de “Hora do remédio”.</button>
+    <button class="opt" data-act="wzMic"><b>🎙️ Microfone</b>Para falar comandos como “Já tomei”. Toque e diga “teste”.</button>
+    ${deferredInstall ? `<button class="opt" data-act="install"><b>📲 Instalar na tela inicial</b>Vira um ícone, como os outros aplicativos.</button>`
+      : standalone ? '<div class="banner b-info">✅ App já instalado na tela inicial.</div>'
+      : isIOS ? `<div class="banner b-info">📲 Para instalar no iPhone: toque em <b>Compartilhar ⬆️</b> no Safari e em <b>“Adicionar à Tela de Início”</b>.</div>`
+      : `<div class="banner b-info">📲 Para instalar: no menu ⋮ do Chrome, toque em <b>“Instalar app”</b> ou <b>“Adicionar à tela inicial”</b>.</div>`}
+    <div class="hint">O alarme com a tela bloqueada é criado depois, no botão ⏰ Alarme de cada remédio.</div>`;
+  if (st === 'pronto') h = `<div style="text-align:center;font-size:4rem;margin-top:20px">🎉</div><h2 style="text-align:center">Tudo pronto, ${esc(firstName() || '')}!</h2>
+    <div class="card"><div>👤 ${esc(c.patientName)}</div><div>🔤 Letra: ${({ 1: 'normal', 1.15: 'grande', 1.3: 'muito grande', 1.45: 'enorme' })[c.fontScale] || 'normal'}${c.contrast ? ' • alto contraste' : ''}</div>
+      <div>${sheetReady() ? '📊 Ligado à planilha da família' : '📱 Usando só neste celular'}</div><div>${c.groupLink ? '👨‍👩‍👧 Grupo: ' + esc(c.groupName) : '👨‍👩‍👧 Grupo do WhatsApp: não informado'}</div></div>
+    <p class="muted">Próximo passo: cadastrar os remédios (➕ Remédio) e tocar em ⏰ Alarme em cada um.</p>`;
+  $('#wzBody').innerHTML = h; $('#wizard').scrollTop = 0;
+}
+async function wzCollect() {
+  const st = WZ.steps[WZ.step], c = cfg();
+  if (st === 'quem') {
+    const n = $('#wzName').value.trim(); if (!n) { alert('Escreva o nome de quem vai usar.'); return false; } c.patientName = n;
+    const ph = $('#wzPhoto').files[0]; if (ph) { try { await IDB.put('patient', await compressImage(ph, 400, 0.8)); } catch (e) {} }
+  }
+  if (st === 'planilha') { c.groupName = $('#wzGroup').value.trim() || c.groupName; c.groupLink = $('#wzGroupLink').value.trim(); }
+  save(); return true;
+}
+async function wzConnect() {
+  const info = $('#wzConnInfo'), raw = ($('#wzLink') || {}).value || '';
+  let j = decodeConnect(raw);
+  if (!j) { const u = ($('#wzUrl') || {}).value?.trim(), t = ($('#wzTok') || {}).value?.trim(); if (u && t) j = { u, t }; }
+  if (!j) { info.textContent = '❌ Não reconheci o link. Copie a mensagem inteira que a planilha gerou.'; return; }
+  const bak = { u: cfg().sheetUrl, t: cfg().sheetToken }; cfg().sheetUrl = j.u; cfg().sheetToken = j.t;
+  info.textContent = '🔌 Testando a ligação...';
+  try { const r = await callSheet({ action: 'ping' }); applyConnect({ ...j, n: j.n || r.paciente }); WZ.conn = `Planilha de ${r.paciente || 'paciente'}.`; renderWizard(); speak('Pronto! O app está ligado à planilha da família.'); }
+  catch (e) { cfg().sheetUrl = bak.u; cfg().sheetToken = bak.t; info.textContent = '❌ Não consegui ligar: ' + (e.message || e) + '. Precisa de internet. Confira se o link está completo.'; }
+}
+async function wzFinish() {
+  const c = cfg();
+  if (WZ.sample === 'vazio') clearSamples(true);
+  c.onboarded = true; save();
+  $('#wizard').classList.remove('open'); applyLook(); render();
+  if (sheetReady()) { pushAll(); pullSheet(true); }
+  speak(`Tudo pronto, ${firstName()}! Toque no botão grande Toque e fale sempre que precisar.`);
+}
+Object.assign(ACT, {
+  wzNext: async () => { if (!(await wzCollect())) return; if (WZ.steps[WZ.step] === 'pronto') return wzFinish(); WZ.step++; renderWizard(); },
+  wzBack: async () => { await wzCollect(); WZ.step = Math.max(0, WZ.step - 1); renderWizard(); },
+  wzFont: v => { cfg().fontScale = Number(v); save(); applyLook(); renderWizard(); },
+  wzContrast: () => { cfg().contrast = !cfg().contrast; save(); applyLook(); renderWizard(); },
+  wzVoice: () => speak(`Olá, ${firstName() || 'tudo bem'}! Eu sou a sua agenda médica. Vou lembrar dos seus remédios.`),
+  wzMode: m => { WZ.mode = m; renderWizard(); }, wzConnect,
+  wzSample: v => { WZ.sample = v; renderWizard(); },
+  wzMic: () => { if (!SR) { speak('Este celular não aceita comando de voz neste app. Os botões funcionam normalmente.'); return; }
+    const r = new SR(); r.lang = 'pt-BR'; r.onresult = e => speak(`Ouvi: ${e.results[0][0].transcript}. O microfone está funcionando!`);
+    r.onerror = e => speak(e.error === 'network' ? 'O comando de voz precisa de internet neste celular.' : 'Não consegui usar o microfone. Verifique a permissão.');
+    try { r.start(); toast('🎙️ Fale “teste”...'); } catch (e) {} },
+  wzRestart: () => { closeModal('mCfg'); openWizard(); }
+});
+
+/* ---------- conexão, instalação e ciclo de vida ---------- */
+window.addEventListener('online', () => { renderStatus(); flushQueue(); pullSheet(); });
+window.addEventListener('offline', renderStatus);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $('#btnInstall').style.display = ''; if ($('#wizard').classList.contains('open')) renderWizard(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); checkReminders(); flushQueue(); pullSheet(); } });
+let lastMinute = -1;
+setInterval(() => { const m = nowMin(); if (m !== lastMinute) { lastMinute = m; renderToday(); renderBanners(); } checkReminders(); }, 20000);
+setInterval(() => { flushQueue(); pullSheet(); }, 10 * 60000);
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+applyLook(); render();
+if (pendingConnect) {
+  if (!cfg().onboarded) { applyConnect(pendingConnect); WZ.conn = 'Recebido pelo link.'; }
+  else if (confirm(`Ligar este celular à planilha${pendingConnect.n ? ' de ' + pendingConnect.n : ''}?`)) { applyConnect(pendingConnect); render(); pullSheet(true); flushQueue(); }
+}
+if (!cfg().onboarded) openWizard();
+else if (isIOS && !standalone && !localStorage.getItem('am_ios_tip')) {
+  $('#banners').insertAdjacentHTML('afterbegin', `<div class="banner b-info">📲 Para instalar no iPhone: toque em <b>Compartilhar ⬆️</b> e depois em <b>“Adicionar à Tela de Início”</b>.</div>`);
+  localStorage.setItem('am_ios_tip', '1');
+}
+setTimeout(() => { checkReminders(); flushQueue(); pullSheet(); }, 1500);
+</script>
+</body>
+</html>
