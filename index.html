@@ -420,6 +420,16 @@ body.hc .toast{background:#ff0;color:#000}
        <button type="button" class="btn btn-2 btn-sm" data-act="tgOff" id="tgOffBtn">🔌 Desligar</button>
      </div>
    </fieldset>
+   <fieldset><legend>📊 Planilha e cópia de segurança</legend>
+     <div class="hint" style="margin-bottom:8px">O app gera uma planilha Excel com todo o histórico. Com o Telegram ligado, ela vai sozinha para o grupo.</div>
+     <div class="fg"><label>Enviar para o grupo do Telegram</label><select class="fc" name="exportFreq"><option value="semanal">Toda semana</option><option value="diario">Todo dia à noite</option><option value="off">Só quando eu pedir</option></select></div>
+     <label class="check"><input type="checkbox" name="exportBackup" /> Junto, enviar a cópia de segurança (para restaurar se perder o celular)</label>
+     <div class="acts">
+       <button type="button" class="btn btn-ok btn-sm" data-act="sendSheet">📊 Enviar planilha agora</button>
+       <button type="button" class="btn btn-2 btn-sm" data-act="dlSheet">⬇️ Baixar planilha (Excel)</button>
+     </div>
+     <div class="hint" id="exportInfo"></div>
+   </fieldset>
    <fieldset><legend>👨‍👩‍👧 Sem Telegram: WhatsApp</legend>
      <div class="fg"><label>Nome do grupo</label><input class="fc" name="groupName" /></div>
      <div class="fg"><label>Link de convite do grupo</label><input class="fc" name="groupLink" inputmode="url" /></div>
@@ -433,7 +443,8 @@ body.hc .toast{background:#ff0;color:#000}
        <option value="cada">A cada remédio tomado e a cada medida</option>
        <option value="manual">Só quando eu tocar em “Avisar a família”</option></select></div>
    </fieldset>
-   <fieldset><legend>📊 Planilha Google</legend>
+   <fieldset><legend>⚙️ Avançado: planilha Google online</legend>
+     <div class="hint" style="margin-bottom:8px">Opcional. Só para quem instalou a planilha Google com Apps Script.</div>
      <div class="fg"><label>Endereço do app da planilha (Apps Script)</label><input class="fc" name="sheetUrl" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" /></div>
      <div class="fg"><label>Código de acesso</label><input class="fc" name="sheetToken" autocomplete="off" /></div>
      <div class="acts">
@@ -465,8 +476,7 @@ body.hc .toast{background:#ff0;color:#000}
     <div class="acts">
       <button class="btn btn-2 btn-sm" data-act="backup">⬇️ Salvar cópia</button>
       <label class="btn btn-2 btn-sm">⬆️ Restaurar<input type="file" accept=".json,application/json" id="restoreInput" class="sr" /></label>
-      <button class="btn btn-2 btn-sm" data-act="csv" data-id="vitals">📄 Medidas (Excel)</button>
-      <button class="btn btn-2 btn-sm" data-act="csv" data-id="doses">📄 Remédios tomados (Excel)</button>
+
     </div>
     <div class="acts">
       <button class="btn btn-2 btn-sm" data-act="install" id="btnInstall" style="display:none">📲 Instalar no celular</button>
@@ -519,6 +529,7 @@ const DEFAULT_CONFIG = {
   sendMode: 'compartilhar', notify: 'alertas',
   sheetUrl: '', sheetToken: '', fontScale: 1, contrast: false, onboarded: false,
   tgToken: '', tgBot: '', tgBotName: '', tgChat: '', tgChatTitle: '',
+  exportFreq: 'semanal', exportBackup: true,
   targets: { ...DEFAULT_TARGETS }
 };
 
@@ -1050,10 +1061,13 @@ function csv(kind) {
   const body = '\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n');
   downloadOrShare(new Blob([body], { type: 'text/csv;charset=utf-8' }), `${kind === 'vitals' ? 'medidas' : 'remedios-tomados'}-${dateKey()}.csv`);
 }
-async function backup() {
+async function backupBlob() {
   const images = await IDB.all().catch(() => ({}));
-  const data = { app: 'agenda-medica-familiar', version: VERSION, exportedAt: new Date().toISOString(), state: { ...state, queue: [] }, images };
-  downloadOrShare(new Blob([JSON.stringify(data)], { type: 'application/json' }), `backup-agenda-medica-${dateKey()}.json`);
+  const data = { app: 'agenda-medica-familiar', version: VERSION, exportedAt: new Date().toISOString(), state: { ...state, queue: [], tgQueue: [] }, images };
+  return new Blob([JSON.stringify(data)], { type: 'application/json' });
+}
+async function backup() {
+  downloadOrShare(await backupBlob(), `copia-seguranca-agenda-medica-${dateKey()}.json`);
   speak('Cópia de segurança pronta. Guarde em um lugar seguro, como o Google Drive.');
 }
 function restore(file) {
@@ -1070,6 +1084,141 @@ function restore(file) {
     } catch (e) { alert('Este arquivo não é uma cópia válida da Agenda Médica.'); }
   };
   r.readAsText(file);
+}
+
+/* ---------- planilha Excel gerada no celular (sem bibliotecas) ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files, type) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), d = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(d);
+    const lh = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, 0, 2], [12, 0x21, 2], [14, crc, 4], [18, d.length, 4], [22, d.length, 4], [26, name.length, 2], [28, 0, 2]].forEach(([o, v, n]) => n === 4 ? lh.setUint32(o, v, true) : lh.setUint16(o, v, true));
+    const ch = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, 0, 2], [14, 0x21, 2], [16, crc, 4], [20, d.length, 4], [24, d.length, 4], [28, name.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]].forEach(([o, v, n]) => n === 4 ? ch.setUint32(o, v, true) : ch.setUint16(o, v, true));
+    parts.push(new Uint8Array(lh.buffer), name, d); central.push(new Uint8Array(ch.buffer), name);
+    off += 30 + name.length + d.length;
+  }
+  const size = central.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type });
+}
+const colName = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+const xcell = v => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/** sheets: [{ name, rows: [[...]], widths: [..], alert: (row) => bool }] — linha 1 é o cabeçalho */
+function buildXlsx(sheets) {
+  const sheetXml = sh => {
+    const rows = sh.rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((v, ci) => {
+      if (v == null || v === '') return '';
+      const ref = colName(ci) + (ri + 1), st = ri === 0 ? (sh.title ? 3 : 1) : sh.alert && sh.alert(r) ? 2 : 0, s = st ? ` s="${st}"` : '';
+      return typeof v === 'number' && isFinite(v) ? `<c r="${ref}"${s}><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"${s}><is><t xml:space="preserve">${xcell(v)}</t></is></c>`;
+    }).join('') + '</row>').join('');
+    const cols = (sh.widths || []).map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0">${sh.title ? '' : '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'}</sheetView></sheetViews>${cols ? `<cols>${cols}</cols>` : ''}<sheetData>${rows}</sheetData>${!sh.title && sh.rows.length > 1 ? `<autoFilter ref="A1:${colName(sh.rows[0].length - 1)}${sh.rows.length}"/>` : ''}</worksheet>`;
+  };
+  const files = [
+    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
+    { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${xcell(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF0F766E"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F766E"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
+    ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s) }))
+  ];
+  return zipStore(files, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+/** Doses de um período: tomadas, atrasadas e NÃO confirmadas (calculadas pelos horários) */
+function doseHistory(days) {
+  const out = [], seen = new Set(), now = new Date();
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i); const dk = dateKey(d);
+    for (const s of daySlots(dk)) {
+      const when = parseLocal(`${dk}T${s.time}`); if (when > now) continue;
+      if (s.med.createdAt && new Date(s.med.createdAt) > when) continue;
+      seen.add(s.id);
+      const r = s.rec && s.rec.status === 'tomado' ? s.rec : null;
+      const late = r && (r.late || (new Date(r.takenAt) - when) > 3600e3);
+      out.push({ date: dk, time: s.time, med: s.med.name, dose: s.med.dose, sit: r ? (late ? 'Tomado (atrasado)' : 'Tomado') : (nowMin() - toMin(s.time) <= 60 && i === 0 ? 'Aguardando' : 'Não confirmado'), at: r ? hm(new Date(r.takenAt)) : '', origin: r ? r.origin : '' });
+    }
+  }
+  const lim = new Date(); lim.setDate(lim.getDate() - days);
+  for (const r of state.doses) if (!seen.has(r.id) && r.status === 'tomado' && parseLocal(r.date) >= lim)
+    out.push({ date: r.date, time: r.time, med: r.medName, dose: r.dose, sit: 'Tomado', at: hm(new Date(r.takenAt)), origin: r.origin });
+  return out.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+}
+function adherence(days) { const h = doseHistory(days).filter(x => x.sit !== 'Aguardando'); return h.length ? Math.round(h.filter(x => x.sit.startsWith('Tomado')).length / h.length * 100) : null; }
+function buildWorkbook() {
+  const now = new Date(), d7 = Date.now() - 7 * 864e5, d30 = Date.now() - 30 * 864e5;
+  const bp = state.vitals.filter(v => v.type === 'pressao'), gl = state.vitals.filter(v => v.type === 'glicose');
+  const bp7 = bp.filter(v => new Date(v.at) >= d7), gj7 = gl.filter(v => new Date(v.at) >= d7 && v.context === 'Em jejum');
+  const avg = (a, k) => a.length ? Math.round(a.reduce((s, v) => s + v[k], 0) / a.length) : null;
+  const ad7 = adherence(7), ad30 = adherence(30), nx = upcomingAppts()[0];
+  const resumo = [
+    [`Agenda Médica — ${cfg().patientName}`, ''],
+    ['Gerada em', fmtDT(now)],
+    ['', ''],
+    ['💊 Remédios tomados (últimos 7 dias)', ad7 == null ? '-' : ad7 + '%'],
+    ['💊 Remédios tomados (últimos 30 dias)', ad30 == null ? '-' : ad30 + '%'],
+    ['❌ Doses não confirmadas (7 dias)', doseHistory(7).filter(x => x.sit === 'Não confirmado').length],
+    ['🛒 Remédios acabando', lowStockMeds().map(m => `${m.name} (${daysLeft(m)} dias)`).join(', ') || 'Nenhum'],
+    ['📝 Receitas vencidas', activeMeds().filter(recipeExpired).map(m => m.name).join(', ') || 'Nenhuma'],
+    ['', ''],
+    ['❤️ Última pressão', bp[0] ? `${bp[0].sis} x ${bp[0].dia} (${bp[0].label}) — ${fmtDT(bp[0].at)}` : '-'],
+    ['❤️ Média da pressão (7 dias)', bp7.length ? `${avg(bp7, 'sis')} x ${avg(bp7, 'dia')} (${bp7.length} medições)` : '-'],
+    ['🩸 Última glicose', gl[0] ? `${gl[0].val} mg/dL, ${gl[0].context.toLowerCase()} (${gl[0].label}) — ${fmtDT(gl[0].at)}` : '-'],
+    ['🩸 Média da glicose em jejum (7 dias)', gj7.length ? `${avg(gj7, 'val')} mg/dL (${gj7.length} medições)` : '-'],
+    ['⚠️ Medidas fora do normal (30 dias)', state.vitals.filter(v => new Date(v.at) >= d30 && v.level !== 'normal').length],
+    ['', ''],
+    ['📅 Próximo compromisso', nx ? `${fmtDT(parseLocal(nx.date))} — ${nx.type}: ${nx.title}${nx.location ? ' • ' + nx.location : ''}${nx.prep ? ' • Preparo: ' + nx.prep : ''}` : 'Nenhum']
+  ];
+  const meds = [['Remédio', 'Dose', 'Horários', 'Como tomar', 'Comprimidos por vez', 'Estoque atual', 'Dura mais (dias)', 'Especialidade', 'Médico', 'CRM', 'Receita vale até', 'Situação'],
+    ...liveMeds().map(m => [m.name, m.dose, (m.times || []).join(', '), m.instr, num(m.perDose) || 1, stockNow(m) ?? '', daysLeft(m) ?? '', m.specialty, m.doctor, m.crm, m.recipeValid ? fmtD(m.recipeValid) : '', m.active === false ? 'Suspenso' : 'Em uso'])];
+  const doses = [['Data', 'Horário', 'Remédio', 'Dose', 'Situação', 'Confirmado às', 'Como confirmou'], ...doseHistory(60).map(x => [fmtD(x.date), x.time, x.med, x.dose, x.sit, x.at, x.origin])];
+  const vit = [['Data', 'Hora', 'Tipo', 'Pressão máxima', 'Pressão mínima', 'Pulso', 'Glicose (mg/dL)', 'Momento', 'Avaliação'],
+    ...state.vitals.map(v => { const d = new Date(v.at); return [fmtD(dateKey(d)), hm(d), v.type === 'pressao' ? 'Pressão' : 'Glicose', v.sis ?? '', v.dia ?? '', v.pulso ?? '', v.val ?? '', v.context ?? '', v.label]; })];
+  const ap = [['Data', 'Hora', 'Tipo', 'Descrição', 'Especialidade', 'Médico', 'Local', 'Preparo', 'Situação'],
+    ...state.appts.filter(a => !a.deleted).sort((a, b) => parseLocal(b.date) - parseLocal(a.date)).map(a => { const d = parseLocal(a.date); return [fmtD(dateKey(d)), hm(d), a.type, a.title, a.specialty, a.doctor, a.location, a.prep, a.status || 'Agendada']; })];
+  return buildXlsx([
+    { name: 'Resumo', rows: resumo, widths: [40, 80], title: true },
+    { name: 'Remédios', rows: meds, widths: [24, 10, 14, 36, 12, 12, 12, 16, 22, 14, 14, 10], alert: r => r[6] !== '' && r[6] <= 7 },
+    { name: 'Doses', rows: doses, widths: [12, 9, 24, 10, 18, 13, 14], alert: r => r[4] === 'Não confirmado' },
+    { name: 'Medições', rows: vit, widths: [12, 8, 10, 14, 14, 8, 14, 16, 26], alert: r => r[8] && r[8] !== 'Normal' },
+    { name: 'Consultas', rows: ap, widths: [12, 8, 18, 32, 16, 22, 32, 32, 12] }
+  ]);
+}
+const sheetName = () => `planilha-${norm(firstName()).replace(/[^a-z0-9]+/g, '-')}-${dateKey()}.xlsx`;
+async function tgUpload(params, blob, filename) {
+  const fd = new FormData(); for (const [k, v] of Object.entries(params)) fd.append(k, String(v)); fd.append('document', blob, filename);
+  const r = await fetch(`https://api.telegram.org/bot${cfg().tgToken}/sendDocument`, { method: 'POST', body: fd });
+  const j = await r.json(); if (!j.ok) { const e = new Error(j.description || 'erro no Telegram'); e.code = j.error_code; e.params = j.parameters; throw e; } return j.result;
+}
+let exporting = false;
+async function sendSpreadsheet(auto) {
+  if (!tgReady()) { downloadOrShare(buildWorkbook(), sheetName()); return; }
+  if (!navigator.onLine) { state.pendingExport = true; save(); if (!auto) toast('📊 A planilha será enviada quando voltar a internet'); return; }
+  if (exporting) return; exporting = true;
+  try {
+    const ad = adherence(7), bp = state.vitals.find(v => v.type === 'pressao'), low = lowStockMeds();
+    const cap = [`📊 Planilha da Agenda Médica — ${cfg().patientName}`, `Gerada em ${fmtDT(new Date())}`, '',
+      ad != null ? `💊 Remédios tomados nos últimos 7 dias: ${ad}%` : '', bp ? `❤️ Última pressão: ${bp.sis}x${bp.dia} (${bp.label})` : '',
+      low.length ? `🛒 Comprar: ${low.map(m => m.name).join(', ')}` : '', '', 'Toque no arquivo para abrir no Excel ou no Google Planilhas.'].filter((l, i, a) => l || (a[i - 1] && i < a.length - 1)).join('\n');
+    await tgUpload({ chat_id: cfg().tgChat, caption: cap.slice(0, 1000), disable_notification: !!auto }, buildWorkbook(), sheetName());
+    if (cfg().exportBackup !== false)
+      await tgUpload({ chat_id: cfg().tgChat, caption: '🔒 Cópia de segurança do app. Guarde este arquivo. Se o celular for perdido ou trocado: instale o app no celular novo, toque em ⚙️ Ajustes → Restaurar e escolha este arquivo.', disable_notification: true }, await backupBlob(), `copia-seguranca-${dateKey()}.json`);
+    state.lastExport = state.lastExportSent = new Date().toISOString(); state.pendingExport = false; save();
+    if (!auto) { toast('📊 Planilha enviada ao grupo'); speak('Pronto! A planilha foi enviada para o grupo da família.'); }
+  } catch (e) {
+    if (e.params && e.params.migrate_to_chat_id) { cfg().tgChat = String(e.params.migrate_to_chat_id); save(); exporting = false; return sendSpreadsheet(auto); }
+    state.pendingExport = !e.code; save(); if (!auto) toast('⚠️ Não consegui enviar: ' + e.message);
+  } finally { exporting = false; }
+}
+function checkAutoExport() {
+  if (!tgReady() || !navigator.onLine) return;
+  if (state.pendingExport) return sendSpreadsheet(true);
+  const f = cfg().exportFreq || 'semanal'; if (f === 'off') return;
+  if (!state.lastExport) { state.lastExport = new Date().toISOString(); save(); return; } // primeiro envio no próximo ciclo
+  const days = (Date.now() - new Date(state.lastExport)) / 864e5;
+  if ((f === 'semanal' && days >= 7) || (f === 'diario' && days >= 0.75 && new Date().getHours() >= 20)) sendSpreadsheet(true);
 }
 
 /* ---------- receita gerada (funciona offline) ---------- */
@@ -1368,6 +1517,8 @@ function openSettings() {
   for (const k of ['sisMax', 'diaMax', 'sisMin', 'diaMin', 'gMin', 'gJejum', 'gPos']) f.elements['t_' + k].value = c.targets[k];
   $('#sheetInfo').textContent = sheetReady() ? `Última sincronização: ${state.lastSync ? fmtDT(state.lastSync) : 'ainda não'} • Na fila: ${state.queue.length}${syncError ? ' • Erro: ' + syncError : ''}` : 'Planilha não ligada. Veja o guia de instalação.';
   renderTgStatus();
+  f.elements.exportFreq.value = c.exportFreq || 'semanal'; f.elements.exportBackup.checked = c.exportBackup !== false;
+  $('#exportInfo').textContent = state.lastExportSent ? 'Último envio: ' + fmtDT(state.lastExportSent) : 'Ainda não enviada.';
   $('#aboutInfo').textContent = `Versão ${VERSION} • ${state.meds.length} remédios • ${state.vitals.length} medições • ${state.docs.length} documentos`;
   openModal('mCfg');
 }
@@ -1376,6 +1527,7 @@ async function saveSettings(e) {
   for (const k of ['patientName', 'groupName', 'groupLink', 'sendMode', 'notify']) c[k] = f.elements[k].value.trim();
   c.sheetUrl = f.elements.sheetUrl.value.trim(); c.sheetToken = f.elements.sheetToken.value.trim();
   c.fontScale = Number(f.elements.fontScale.value) || 1; c.contrast = f.elements.contrast.checked;
+  c.exportFreq = f.elements.exportFreq.value; c.exportBackup = f.elements.exportBackup.checked;
   for (const k of ['sisMax', 'diaMax', 'sisMin', 'diaMin', 'gMin', 'gJejum', 'gPos']) { const v = num(f.elements['t_' + k].value); if (v) c.targets[k] = v; }
   const ph = $('#cfgPhoto').files[0]; if (ph) { try { await IDB.put('patient', await compressImage(ph, 400, 0.8)); } catch (err) {} }
   if (c.sendMode === 'automatico' && !sheetReady()) { c.sendMode = 'compartilhar'; alert('O envio automático só funciona depois de ligar a planilha. Deixei no modo “Pelo WhatsApp do celular”.'); }
@@ -1628,6 +1780,8 @@ function renderTgStatus() {
 }
 Object.assign(ACT, {
   tgOpen: () => openTg(),
+  sendSheet: () => sendSpreadsheet(false),
+  dlSheet: () => downloadOrShare(buildWorkbook(), sheetName()),
   tgClose: () => { clearInterval(TG.poll); closeModal('mTg'); },
   tgCopy: txt => { copyText(txt); toast('📋 Copiado: ' + txt); },
   tgNewUser: () => { TG.botUser = suggestBotUser(); renderTg(); },
@@ -1666,7 +1820,7 @@ const pendingConnect = decodeConnect(location.hash);
 if (pendingConnect) history.replaceState(null, '', location.pathname + location.search);
 
 /* ---------- assistente de configuração inicial ---------- */
-const WZ = { step: 0, mode: null, sample: 'vazio', conn: '', steps: ['inicio', 'quem', 'leitura', 'planilha', 'familia', 'remedios', 'permissoes', 'pronto'] };
+const WZ = { step: 0, mode: null, sample: 'vazio', conn: '', steps: ['inicio', 'quem', 'leitura', 'familia', 'planilha', 'remedios', 'permissoes', 'pronto'], exp: null };
 function openWizard() { WZ.step = 0; WZ.mode = sheetReady() ? 'link' : null; $('#wizard').classList.add('open'); renderWizard(); }
 function renderWizard() {
   const c = cfg(), st = WZ.steps[WZ.step], n = WZ.steps.length;
@@ -1687,8 +1841,16 @@ function renderWizard() {
     <div class="fsbtns">${[[1, 'Normal'], [1.15, 'Grande'], [1.3, 'Muito grande'], [1.45, 'Enorme']].map(([v, l]) => `<button class="opt ${c.fontScale == v ? 'sel' : ''}" data-act="wzFont" data-id="${v}" style="font-size:${v}rem">Aa ${l}</button>`).join('')}</div>
     <button class="opt ${c.contrast ? 'sel' : ''}" data-act="wzContrast"><b>${c.contrast ? '✅' : '⬜'} Alto contraste</b>Fundo preto e letra amarela, para quem enxerga pouco.</button>
     <button class="btn btn-2 btn-wide" data-act="wzVoice">🔊 Testar a voz do app</button>`;
-  if (st === 'planilha') h = `${step}<h2>📊 Ligar com a família</h2>
-    <p class="muted">A planilha guarda o histórico e avisa os filhos (notificação, e-mail). É opcional, mas recomendado.</p>
+  if (st === 'planilha') h = `${step}<h2>📊 Planilha e cópia de segurança</h2>
+    <div class="card"><b>📱 Onde ficam os dados?</b><div style="margin-top:4px">Tudo fica guardado <b>dentro deste celular</b>, no próprio app. Funciona sem internet e <b>não precisa de conta Google</b> nem de instalar mais nada.</div></div>
+    ${tgReady() ? `<p>Como o grupo <b>${esc(c.tgChatTitle)}</b> está ligado, o app manda para a família, sozinho:</p>
+      <div class="card"><div>📊 Uma <b>planilha</b> (abre no Excel ou no Google Planilhas) com remédios, doses tomadas e esquecidas, pressão, glicose e consultas.</div>
+      <div style="margin-top:6px">🔒 Uma <b>cópia de segurança</b>. Se este celular quebrar ou for perdido, basta abrir o arquivo do grupo no celular novo, em ⚙️ Ajustes → Restaurar.</div></div>
+      <p style="font-weight:800">Com que frequência?</p>
+      ${[['semanal', '📅 Toda semana', 'Recomendado. Chega no grupo uma vez por semana.'], ['diario', '🗓️ Todo dia à noite', 'Para acompanhar de perto.'], ['off', '✋ Só quando eu pedir', 'Pelo botão em ⚙️ Ajustes.']].map(([v, t, d]) => `<button class="opt ${c.exportFreq === v ? 'sel' : ''}" data-act="wzExport" data-id="${v}"><b>${t}</b>${d}</button>`).join('')}`
+    : `<div class="banner b-warn">Sem o Telegram ligado, a planilha e a cópia não vão sozinhas para a família. Dá para gerar quando quiser em ⚙️ Ajustes e mandar pelo WhatsApp ou guardar no Drive.<br><button class="btn btn-2 btn-sm" style="margin-top:8px" data-act="wzBack">⬅️ Voltar e ligar o Telegram</button></div>`}
+    <details class="card" ${sheetReady() ? 'open' : ''}><summary>⚙️ Avançado: planilha Google online (opcional)</summary>
+    <p class="small muted">Só para quem já tem a planilha Google com o código instalado (exige Apps Script). A maioria das famílias não precisa disto.</p>
     ${sheetReady() && WZ.mode === 'link' ? `<div class="banner b-info">✅ Ligado à planilha. ${WZ.conn || ''}</div>` : ''}
     <button class="opt ${WZ.mode === 'link' ? 'sel' : ''}" data-act="wzMode" data-id="link"><b>📲 Recebi o link de conexão</b>Alguém da família já criou a planilha e mandou o link.</button>
     ${WZ.mode === 'link' && !sheetReady() ? `<div class="card"><div class="fg"><label>Cole aqui o link recebido</label><textarea class="fc" id="wzLink" rows="3" placeholder="https://.../#conectar=..."></textarea></div>
@@ -1700,7 +1862,7 @@ function renderWizard() {
          <a class="btn btn-ok btn-wide" href="https://docs.google.com/spreadsheets/d/${MODELO_PLANILHA_ID}/copy" target="_blank" rel="noopener">📊 Criar a planilha agora</a>`
       : `A planilha-modelo ainda não foi publicada. Siga o guia de instalação (Parte 2) ou peça o link de conexão a quem administra o app.`}
       <div class="hint">Você pode continuar o assistente e ligar a planilha depois em ⚙️ Ajustes.</div></div>` : ''}
-    <button class="opt ${WZ.mode === 'pular' ? 'sel' : ''}" data-act="wzMode" data-id="pular"><b>⏭️ Usar só neste celular, por enquanto</b>Tudo fica salvo aqui. Dá para ligar depois.</button>`;
+    </details>`;
   if (st === 'familia') h = `${step}<h2>📣 Avisar a família</h2>
     <p class="muted">Quando ${esc(firstName() || 'ela')} tocar em <b>“Avisar a família”</b>, ou quando houver um alerta, para onde vai a mensagem?</p>
     ${tgReady() ? `<div class="banner b-info">✅ <b>Telegram ligado</b> ao grupo <b>${esc(c.tgChatTitle)}</b>. As mensagens vão direto para lá, sozinhas.</div>
@@ -1727,7 +1889,7 @@ function renderWizard() {
     <div class="hint">O alarme com a tela bloqueada é criado depois, no botão ⏰ Alarme de cada remédio.</div>`;
   if (st === 'pronto') h = `<div style="text-align:center;font-size:4rem;margin-top:20px">🎉</div><h2 style="text-align:center">Tudo pronto, ${esc(firstName() || '')}!</h2>
     <div class="card"><div>👤 ${esc(c.patientName)}</div><div>🔤 Letra: ${({ 1: 'normal', 1.15: 'grande', 1.3: 'muito grande', 1.45: 'enorme' })[c.fontScale] || 'normal'}${c.contrast ? ' • alto contraste' : ''}</div>
-      <div>${sheetReady() ? '📊 Ligado à planilha da família' : '📱 Usando só neste celular'}</div><div>${tgReady() ? '📣 Avisos no Telegram: ' + esc(c.tgChatTitle) : c.groupLink ? '💬 Avisos pelo WhatsApp: ' + esc(c.groupName) : '💬 Avisos: pelo WhatsApp, escolhendo o grupo'}</div></div>
+      <div>📱 Dados guardados neste celular${tgReady() && c.exportFreq !== 'off' ? ` • 📊 planilha e cópia ${c.exportFreq === 'diario' ? 'todo dia' : 'toda semana'} no Telegram` : ''}${sheetReady() ? ' • ligado à planilha Google' : ''}</div><div>${tgReady() ? '📣 Avisos no Telegram: ' + esc(c.tgChatTitle) : c.groupLink ? '💬 Avisos pelo WhatsApp: ' + esc(c.groupName) : '💬 Avisos: pelo WhatsApp, escolhendo o grupo'}</div></div>
     <p class="muted">Próximo passo: cadastrar os remédios (➕ Remédio) e tocar em ⏰ Alarme em cada um.</p>`;
   $('#wzBody').innerHTML = h; $('#wizard').scrollTop = 0;
 }
@@ -1766,6 +1928,7 @@ Object.assign(ACT, {
   wzVoice: () => speak(`Olá, ${firstName() || 'tudo bem'}! Eu sou a sua agenda médica. Vou lembrar dos seus remédios.`),
   wzMode: m => { WZ.mode = m; renderWizard(); }, wzConnect,
   wzSample: v => { WZ.sample = v; renderWizard(); },
+  wzExport: v => { cfg().exportFreq = v; save(); renderWizard(); },
   wzMic: () => { if (!SR) { speak('Este celular não aceita comando de voz neste app. Os botões funcionam normalmente.'); return; }
     const r = new SR(); r.lang = 'pt-BR'; r.onresult = e => speak(`Ouvi: ${e.results[0][0].transcript}. O microfone está funcionando!`);
     r.onerror = e => speak(e.error === 'network' ? 'O comando de voz precisa de internet neste celular.' : 'Não consegui usar o microfone. Verifique a permissão.');
@@ -1774,13 +1937,13 @@ Object.assign(ACT, {
 });
 
 /* ---------- conexão, instalação e ciclo de vida ---------- */
-window.addEventListener('online', () => { renderStatus(); flushQueue(); flushTg(); pullSheet(); });
+window.addEventListener('online', () => { renderStatus(); flushQueue(); flushTg(); checkAutoExport(); pullSheet(); });
 window.addEventListener('offline', renderStatus);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $('#btnInstall').style.display = ''; if ($('#wizard').classList.contains('open')) renderWizard(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); checkReminders(); flushQueue(); pullSheet(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); checkReminders(); flushQueue(); flushTg(); checkAutoExport(); pullSheet(); } });
 let lastMinute = -1;
 setInterval(() => { const m = nowMin(); if (m !== lastMinute) { lastMinute = m; renderToday(); renderBanners(); } checkReminders(); }, 20000);
-setInterval(() => { flushQueue(); flushTg(); pullSheet(); }, 10 * 60000);
+setInterval(() => { flushQueue(); flushTg(); checkAutoExport(); pullSheet(); }, 10 * 60000);
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -1796,7 +1959,7 @@ else if (isIOS && !standalone && !localStorage.getItem('am_ios_tip')) {
   $('#banners').insertAdjacentHTML('afterbegin', `<div class="banner b-info">📲 Para instalar no iPhone: toque em <b>Compartilhar ⬆️</b> e depois em <b>“Adicionar à Tela de Início”</b>.</div>`);
   localStorage.setItem('am_ios_tip', '1');
 }
-setTimeout(() => { checkReminders(); flushQueue(); flushTg(); pullSheet(); }, 1500);
+setTimeout(() => { checkReminders(); flushQueue(); flushTg(); checkAutoExport(); pullSheet(); }, 1500);
 </script>
 </body>
 </html>
