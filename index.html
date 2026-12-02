@@ -578,6 +578,10 @@ body.hc .toast{background:#ff0;color:#000}
      <div class="hint" id="syncStatus" style="font-size:1rem;margin-bottom:6px"></div>
      <button type="button" class="btn btn-ok btn-wide" data-act="syncOpen">🔄 Configurar (passo a passo)</button>
    </fieldset>
+   <fieldset><legend>📷 Fotos de documentos</legend>
+     <label class="check"><input type="checkbox" name="useScanner" /> Mostrar também o “Scanner do Google” (recorta e endireita sozinho)</label>
+     <div class="hint">Em alguns celulares o scanner do Google não funciona. Se o app fechar ao usar, desligue esta opção. A câmera normal funciona sempre.</div>
+   </fieldset>
    <fieldset><legend>🤖 Leitura com IA (opcional)</legend>
      <div class="hint" style="margin-bottom:8px">O celular já lê texto impresso sozinho. A IA ajuda com <b>letra de médico</b> e papéis difíceis. Ela precisa de internet e de uma chave da empresa escolhida, que pode cobrar pelo uso.</div>
      <div class="fg"><label>Empresa</label><select class="fc" name="aiProvider"><option value="">Não usar IA</option><option value="gemini">Google Gemini</option><option value="anthropic">Anthropic Claude</option></select></div>
@@ -627,6 +631,7 @@ body.hc .toast{background:#ff0;color:#000}
       <button class="btn btn-2 btn-sm" data-act="install" id="btnInstall" style="display:none">📲 Instalar no celular</button>
       <button class="btn btn-2 btn-sm" data-act="wzRestart">🧭 Refazer configuração inicial</button>
       <button class="btn btn-bad btn-sm" data-act="clearSamples">🧹 Apagar dados de exemplo</button>
+      <button class="btn btn-2 btn-sm" data-act="problems">📋 Copiar relatório de problemas</button>
     </div>
     <div class="hint" id="aboutInfo"></div>
   </fieldset>
@@ -642,7 +647,7 @@ body.hc .toast{background:#ff0;color:#000}
    Dados: localStorage (cadastros e registros) + IndexedDB (fotos)
    Planilha: Google Apps Script (fila offline, envio em lote)
    ===================================================================== */
-const VERSION = '4.0.0';
+const VERSION = '4.0.1';
 const LS_KEY = '@agenda_medica_v3';
 /* ID da PLANILHA-MODELO (pública, só leitura). Com ele, o botão “Criar a planilha da família” faz uma cópia
    com 1 toque — a cópia já vem com todo o código. Deixe '' se ainda não criou o modelo. */
@@ -665,6 +670,18 @@ const toLocalInput = d => `${dateKey(d)}T${hm(d)}`;
 const sayTime = t => { const [h, m] = t.split(':').map(Number); return m ? `${h} e ${m}` : `${h} horas`; };
 const num = v => (v === '' || v == null || isNaN(Number(v))) ? null : Number(v);
 
+/* ---------- registro de problemas (para mandar ao suporte) ---------- */
+function logProblem(msg) {
+  try { const l = JSON.parse(localStorage.getItem('am_log') || '[]'); l.push(`${new Date().toLocaleString('pt-BR')} — ${String(msg).slice(0, 300)}`); localStorage.setItem('am_log', JSON.stringify(l.slice(-40))); } catch (e) {}
+}
+window.addEventListener('error', e => logProblem('erro: ' + (e.message || '') + ' @' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '')));
+window.addEventListener('unhandledrejection', e => logProblem('falha: ' + ((e.reason && (e.reason.message || e.reason)) || '')));
+function problemReport() {
+  const plugins = ['Camera', 'DocumentScanner', 'TextRecognition', 'LocalNotifications', 'SpeechRecognition', 'TextToSpeech', 'Filesystem', 'Share'].map(n => `${n}:${plug(n) ? 'sim' : 'não'}`).join(' ');
+  const log = JSON.parse(localStorage.getItem('am_log') || '[]');
+  return `Agenda Médica ${VERSION}\n${navigator.userAgent}\nNativo: ${NATIVE ? 'sim' : 'não'} | ${plugins}\n\nRegistro:\n${log.length ? log.join('\n') : '(vazio)'}`;
+}
+
 /* ---------- app nativo (Android via Capacitor) ---------- */
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const plug = n => NATIVE ? ((window.Capacitor.Plugins || {})[n] || (window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin(n) : null)) : null;
@@ -686,7 +703,7 @@ const DEFAULT_CONFIG = {
   exportFreq: 'semanal', exportBackup: true, role: 'paciente',
   notif: { dose: true, followUp: 30, daily: true, dailyTime: '07:30', apptEve: true, apptEveTime: '18:00', apptBefore: 2, lowStock: true, lowDays: 7 },
   fam: { taken: false, missed: true, vitals: 'alertas', appts: true, buys: false, report: 'semanal', reportTime: '20:00', reportDay: 0 },
-  ai: { provider: '', key: '', model: '', consent: false },
+  ai: { provider: '', key: '', model: '', consent: false }, useScanner: false,
   syncChat: '', syncChatTitle: '', syncOn: false, deviceId: '', deviceName: '',
   targets: { ...DEFAULT_TARGETS }
 };
@@ -1918,6 +1935,7 @@ function openSettings() {
   for (const k of ['sisMax', 'diaMax', 'sisMin', 'diaMin', 'gMin', 'gJejum', 'gPos']) f.elements['t_' + k].value = c.targets[k];
   $('#sheetInfo').textContent = sheetReady() ? `Última sincronização: ${state.lastSync ? fmtDT(state.lastSync) : 'ainda não'} • Na fila: ${state.queue.length}${syncError ? ' • Erro: ' + syncError : ''}` : 'Planilha não ligada. Veja o guia de instalação.';
   renderTgStatus(); if (window.renderSyncStatus) renderSyncStatus();
+  f.elements.useScanner.checked = !!c.useScanner;
   { const a = c.ai || {}; f.elements.aiProvider.value = a.provider || ''; f.elements.aiKey.value = a.key || ''; f.elements.aiModel.value = a.model || ''; f.elements.aiAuto.checked = !!a.auto; f.elements.aiConsent.checked = !!a.consent; }
   f.elements.exportFreq.value = c.exportFreq || 'semanal'; f.elements.exportBackup.checked = c.exportBackup !== false;
   $('#exportInfo').textContent = state.lastExportSent ? 'Último envio: ' + fmtDT(state.lastExportSent) : 'Ainda não enviada.';
@@ -1931,6 +1949,7 @@ async function saveSettings(e) {
   c.sheetUrl = f.elements.sheetUrl.value.trim(); c.sheetToken = f.elements.sheetToken.value.trim();
   c.fontScale = Number(f.elements.fontScale.value) || 1; c.contrast = f.elements.contrast.checked;
   c.exportFreq = f.elements.exportFreq.value; c.exportBackup = f.elements.exportBackup.checked;
+  c.useScanner = f.elements.useScanner.checked;
   c.ai = { provider: f.elements.aiProvider.value, key: f.elements.aiKey.value.trim(), model: f.elements.aiModel.value.trim(), auto: f.elements.aiAuto.checked, consent: f.elements.aiConsent.checked };
   if (c.ai.provider && c.ai.key && !c.ai.consent) alert('Para a IA funcionar, marque que concorda em enviar as fotos para leitura.');
   for (const k of ['sisMax', 'diaMax', 'sisMin', 'diaMin', 'gMin', 'gJejum', 'gPos']) { const v = num(f.elements['t_' + k].value); if (v) c.targets[k] = v; }
@@ -2213,6 +2232,7 @@ function renderTgStatus() {
 }
 Object.assign(ACT, {
   tgOpen: () => openTg(),
+  problems: () => { const t = problemReport(); copyText(t); if (NATIVE && plug('Share')) plug('Share').share({ text: t, dialogTitle: 'Enviar relatório' }).catch(() => {}); else toast('📋 Relatório copiado. Cole na conversa com o suporte.'); },
   testAlarm: () => nativeTestAlarm(),
   sendSheet: () => sendSpreadsheet(false),
   dlSheet: () => downloadOrShare(buildWorkbook(), sheetName()),
@@ -2398,7 +2418,18 @@ if (!NATIVE && 'serviceWorker' in navigator && /^https?:$/.test(location.protoco
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+function crashCheck() {
+  let c = null; try { c = JSON.parse(localStorage.getItem('am_crumb') || 'null'); localStorage.removeItem('am_crumb'); } catch (e) {}
+  if (!c || Date.now() - c.at > 15 * 60000) return;
+  logProblem('o app fechou durante: ' + c.v);
+  let msg;
+  if (c.v === 'scanner') { cfg().useScanner = false; save(); msg = 'O scanner do Google fechou o app neste celular, então ele foi desligado. Use “📷 Tirar foto”, que funciona normalmente.'; }
+  else if (/^camera/.test(c.v)) msg = 'O app fechou enquanto a câmera estava aberta. Isso costuma ser falta de memória: feche outros apps e tente de novo, ou use “🖼️ Escolher da galeria”.';
+  else if (c.v === 'leitura') msg = 'O app fechou enquanto lia o texto da foto. Tente uma foto menor ou com menos páginas. Se repetir, envie o relatório de problemas (⚙️ Ajustes).';
+  if (msg) setTimeout(() => { $('#banners').insertAdjacentHTML('afterbegin', `<div class="banner b-warn">⚠️ ${msg}</div>`); }, 300);
+}
 function boot() {
+crashCheck();
 applyLook(); render();
 if (pendingConnect) {
   if (!cfg().onboarded) { applyConnect(pendingConnect); WZ.conn = 'Recebido pelo link.'; }

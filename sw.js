@@ -1,5 +1,5 @@
 /* Service worker da Agenda Médica Familiar: deixa o app abrir sem internet. */
-const CACHE = 'agenda-medica-v4.0.0';
+const CACHE = 'agenda-medica-v4.0.1';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './js/pdf.js', './js/docs.js', './js/scan.js', './js/voz.js', './js/sync.js', './js/vendor/qrcode.js'];
 
 self.addEventListener('install', e => {

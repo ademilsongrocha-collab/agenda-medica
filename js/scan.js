@@ -42,7 +42,8 @@ async function scanNative(multi) {
   const ds = plug('DocumentScanner'), fsys = plug('Filesystem');
   try { const av = await ds.isGoogleDocumentScannerModuleAvailable(); if (!av.available) await installScanner(ds); } catch (e) { console.warn(e); }
   closeModal('mScan');
-  const r = await ds.scanDocument({ galleryImportAllowed: true, pageLimit: multi ? 10 : 1, resultFormats: 'JPEG', scannerMode: 'FULL' });
+  crumb.set('scanner');
+  let r; try { r = await ds.scanDocument({ galleryImportAllowed: true, pageLimit: multi ? 10 : 1, resultFormats: 'JPEG', scannerMode: 'FULL' }); } finally { crumb.clear(); }
   const out = [];
   for (const uri of r.scannedImages || []) {
     const f = await fsys.readFile({ path: uri }), img = await loadImg('data:image/jpeg;base64,' + f.data);
@@ -64,13 +65,81 @@ function pickImages(multi) {
     inp.click();
   });
 }
+/* Marca o que está sendo aberto: se o app fechar no meio, na próxima abertura sabemos o que foi */
+const crumb = {
+  set(v) { try { localStorage.setItem('am_crumb', JSON.stringify({ v, at: Date.now() })); } catch (e) {} },
+  clear() { try { localStorage.removeItem('am_crumb'); } catch (e) {} }
+};
+const isCancel = e => /cancel|no image|no images|user denied|dismiss/i.test((e && (e.message || e.code)) || String(e || ''));
+/** Câmera oficial do Android (padrão). source: CAMERA ou PHOTOS */
+async function camShot(source) {
+  const cam = plug('Camera'); if (!cam) throw new Error('câmera indisponível');
+  crumb.set('camera:' + source);
+  try {
+    if (source === 'PHOTOS') { const r = await cam.pickImages({ quality: 85, limit: 10, width: 2200, correctOrientation: true }); return (r.photos || []).map(p => ({ path: p.path || p.webPath, format: p.format })); }
+    const p = await cam.getPhoto({ quality: 85, resultType: 'uri', source: 'CAMERA', width: 2200, correctOrientation: true, saveToGallery: false });
+    return [{ path: p.path || p.webPath, format: p.format }];
+  } finally { crumb.clear(); }
+}
+async function pathToPage(ph) {
+  let src;
+  try { const f = await plug('Filesystem').readFile({ path: ph.path }); src = `data:image/${/png/i.test(ph.format || '') ? 'png' : 'jpeg'};base64,` + f.data; }
+  catch (e) { src = window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(ph.path) : ph.path; }
+  const img = await loadImg(src);
+  return { uri: /^file:|^\//.test(ph.path || '') ? ph.path : null, ow: img.naturalWidth, oh: img.naturalHeight, src: await shrinkImg(img) };
+}
+let capSession = null;
+/** Tela para fotografar uma ou várias páginas, com câmera, galeria ou scanner do Google */
+function captureSession(multi = true) {
+  if (capSession) capSession.end([]);
+  return new Promise(resolve => {
+    const pages = []; let busy = false;
+    const draw = () => {
+      $('#scT').textContent = '📷 Fotografar';
+      $('#scBody').innerHTML = `<p>${pages.length ? `<b>✅ ${pages.length} página(s).</b> ${multi ? 'Tem mais páginas? Fotografe de novo.' : ''}` : 'Coloque o papel numa mesa com boa luz e fotografe de cima, com o papel inteiro aparecendo.'}</p>
+        <div class="row" style="gap:6px;margin-bottom:10px">${pages.map(p => `<img class="thumb" src="${p.src}" alt="página">`).join('')}</div>
+        ${busy ? '<p class="muted">⏳ Preparando a foto...</p>' : ''}
+        <div class="acts" style="flex-direction:column">
+          ${pages.length ? `<button class="btn btn-ok" data-cap="DONE">✅ Pronto: ler ${pages.length} página(s)</button>` : ''}
+          ${!pages.length || multi ? `<button class="btn ${pages.length ? 'btn-2' : 'btn-ok'}" data-cap="CAMERA">📷 ${pages.length ? 'Fotografar outra página' : 'Tirar foto'}</button>
+          <button class="btn btn-2" data-cap="PHOTOS">🖼️ Escolher da galeria</button>
+          ${cfg().useScanner && plug('DocumentScanner') ? '<button class="btn btn-2" data-cap="SCANNER">📄 Scanner do Google (recorta sozinho)</button>' : ''}` : ''}
+          <button class="btn btn-2 btn-sm" data-cap="CANCEL">Cancelar</button>
+        </div>`;
+      if (!$('#mScan').classList.contains('open')) openModal('mScan');
+    };
+    const onClick = async e => {
+      const b = e.target.closest('[data-cap]'); if (!b || busy) return;
+      const a = b.dataset.cap;
+      if (a === 'DONE' || a === 'CANCEL') { end(a === 'DONE' ? pages : []); return; }
+      busy = true; draw();
+      try {
+        if (a === 'SCANNER') pages.push(...await scanNative(multi));
+        else for (const ph of await camShot(a)) pages.push(await pathToPage(ph));
+      } catch (err) { if (!isCancel(err)) { logProblem('foto: ' + (err.message || err)); toast('⚠️ Não consegui pegar a foto: ' + (err.message || err)); } }
+      finally { busy = false; draw(); }
+    };
+    const end = v => { $('#scBody').removeEventListener('click', onClick); capSession = null; if (!v.length) closeModal('mScan'); resolve(v); };
+    capSession = { end };
+    $('#scBody').addEventListener('click', onClick); draw();
+  });
+}
 async function capturePages({ multi = true } = {}) {
-  if (NATIVE && plug('DocumentScanner')) {
-    try { return await scanNative(multi); }
-    catch (e) { if (/cancel/i.test(e.message || '')) return []; console.warn('scanner', e); toast('Abrindo a câmera/galeria...'); }
-  }
+  if (NATIVE && plug('Camera')) return captureSession(multi);
+  if (NATIVE && plug('DocumentScanner') && cfg().useScanner) { try { return await scanNative(multi); } catch (e) { if (isCancel(e)) return []; } }
   return pickImages(multi);
 }
+/* Se o Android fechou o app para economizar memória enquanto a câmera estava aberta, recupera a foto */
+if (NATIVE && plug('App')) plug('App').addListener('appRestoredResult', async ev => {
+  crumb.clear();
+  if (ev.pluginId !== 'Camera' || !ev.success || !ev.data) return;
+  const kind = localStorage.getItem('am_scan_kind') || 'outro';
+  try {
+    const phs = ev.methodName === 'pickImages' ? (ev.data.photos || []).map(p => ({ path: p.path || p.webPath, format: p.format })) : [{ path: ev.data.path || ev.data.webPath, format: ev.data.format }];
+    const pages = []; for (const ph of phs) pages.push(await pathToPage(ph));
+    toast('📷 Foto recuperada. Continuando...'); await processScan(kind, pages);
+  } catch (e) { logProblem('recuperar foto: ' + e.message); }
+});
 
 /* ---------- reconhecer texto no celular ---------- */
 async function ocrPage(p) {
@@ -80,7 +149,14 @@ async function ocrPage(p) {
     const w = await plug('Filesystem').writeFile({ path: `ocr_${uid('p')}.jpg`, data: p.src.split(',')[1], directory: 'CACHE' });
     path = w.uri; const img = await loadImg(p.src); ow = img.naturalWidth; oh = img.naturalHeight;
   }
-  const r = await tr.processImage({ path }), lines = [];
+  let r;
+  try { r = await tr.processImage({ path }); }
+  catch (e) {
+    if (!p.src || !p.uri) throw e;
+    const w = await plug('Filesystem').writeFile({ path: `ocr_${uid('p')}.jpg`, data: p.src.split(',')[1], directory: 'CACHE' });
+    const img = await loadImg(p.src); ow = img.naturalWidth; oh = img.naturalHeight; r = await tr.processImage({ path: w.uri });
+  }
+  const lines = [];
   for (const b of r.blocks || []) for (const l of b.lines || []) {
     const bb = l.boundingBox;
     lines.push(bb ? { t: l.text, x: bb.left / ow, y: bb.top / oh, w: (bb.right - bb.left) / ow, h: (bb.bottom - bb.top) / oh } : { t: l.text, x: 0, y: 0, w: 0, h: 0 });
@@ -91,7 +167,7 @@ async function ocrPage(p) {
 }
 async function ocrPages(pages, onStep) {
   if (!NATIVE || !plug('TextRecognition')) return false;
-  for (let i = 0; i < pages.length; i++) { if (onStep) onStep(i); try { await ocrPage(pages[i]); } catch (e) { console.warn('ocr', e); } }
+  for (let i = 0; i < pages.length; i++) { if (onStep) onStep(i); crumb.set('leitura'); try { await ocrPage(pages[i]); } catch (e) { logProblem('leitura do texto: ' + (e.message || e)); } finally { crumb.clear(); } }
   return true;
 }
 /** Reconhece o texto de um documento já guardado (sem bloquear a tela) */
@@ -283,7 +359,8 @@ function parseReceita(lines) {
     let instr = ln.slice(m.index + m[0].length), j = i + 1;
     while (j < L.length && j <= i + 3 && !DOSE_RE.test(L[j]) && !/^(dra?\.|crm|assinatura|carimbo|data\b)/i.test(L[j]) && !findDates(L[j]).length) instr += ' ' + L[j++];
     instr = instr.replace(/^[\s\-–:,.]+/, '').replace(/^\d+\s*(comp\w*|cp|cps|caps\w*|caixas?|cx|frascos?|fr|amp\w*)\.?\s*/i, '').replace(/\s+/g, ' ').replace(/\b(\d+)\s*(caixas?|cx|comprimidos?|frascos?)\s*$/i, '').trim();
-    o.meds.push(medFromText(name, `${m[1].replace(',', '.')}${m[2].toLowerCase().replace('µg', 'mcg')}`, instr));
+    const med = medFromText(name, `${m[1].replace(',', '.')}${m[2].toLowerCase().replace('µg', 'mcg')}`, instr);
+    if (!o.meds.some(x => norm(x.name) === norm(med.name) && x.dose === med.dose)) o.meds.push(med);
   }
   return o;
 }
@@ -361,8 +438,12 @@ const useful = (k, d) => k === 'receita' ? d.meds.length > 0 : k === 'consulta' 
 /* ---------- fluxo ---------- */
 async function scanKind(kind) {
   closeModal('mScan');
+  try { localStorage.setItem('am_scan_kind', kind); } catch (e) {}
   const pages = await capturePages({ multi: true });
   if (!pages.length) return;
+  await processScan(kind, pages);
+}
+async function processScan(kind, pages) {
   SCAN = { kind, pages, data: null, source: 'celular', note: '' };
   scanProgress('Lendo o texto da foto...', 0.15);
   const okOcr = await ocrPages(pages, i => scanProgress(`Lendo a página ${i + 1} de ${pages.length}...`, 0.2 + 0.6 * i / pages.length));
