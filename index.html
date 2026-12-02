@@ -160,6 +160,17 @@ body.hc .steps>li::before{color:#000}
 .opt.sel{border-color:var(--pri);background:var(--pri-soft)}
 .opt b{display:block;font-size:1.1rem}
 .fsbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.native-only{display:none}
+html.native .native-only{display:flex}
+.wdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wdays label{display:flex;flex-direction:column;align-items:center;font-weight:800;font-size:.8rem;border:2px solid var(--line);border-radius:10px;padding:6px 0;cursor:pointer}
+.wdays input{width:24px;height:24px}
+.vline{position:absolute;border-radius:3px;cursor:pointer}
+.vline.sel{background:rgba(250,204,21,.45);outline:2px solid #eab308}
+.thumb{width:64px;height:84px;object-fit:cover;border-radius:8px;border:2px solid var(--line)}
+.scan-item{border:2px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
+.scan-item.off{opacity:.5}
+.progress{height:10px;background:var(--line);border-radius:10px;overflow:hidden}.progress>div{height:100%;background:var(--pri);width:0}
 .toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f172a;color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;z-index:1200;max-width:92vw;display:none}
 body.hc .toast{background:#ff0;color:#000}
 </style>
@@ -205,6 +216,10 @@ body.hc .toast{background:#ff0;color:#000}
 
   <!-- ABA HOJE -->
   <section id="view-hoje">
+    <div class="grid2" style="margin-bottom:6px">
+      <button class="btn btn-ok" data-act="scanMenu">📷 Fotografar receita, nota ou papel</button>
+      <button class="btn btn-pri" data-act="voiceMed">🎙️ Falar um remédio novo</button>
+    </div>
     <div class="row between">
       <h2 style="margin:6px 4px">💊 Remédios de hoje</h2>
       <div class="row">
@@ -237,7 +252,7 @@ body.hc .toast{background:#ff0;color:#000}
 
   <!-- ABA DOCUMENTOS -->
   <section id="view-docs" style="display:none">
-    <button class="btn btn-ok btn-wide" data-act="newDoc" style="margin-bottom:12px">📷 Guardar receita ou exame</button>
+    <button class="btn btn-ok btn-wide" data-act="scanMenu" style="margin-bottom:12px">📷 Fotografar receita, exame ou papel</button>
     <div class="grid2" style="margin-bottom:12px">
       <select id="fSpec" class="fc" aria-label="Filtrar por especialidade"></select>
       <select id="fDoc" class="fc" aria-label="Filtrar por médico"></select>
@@ -265,26 +280,87 @@ body.hc .toast{background:#ff0;color:#000}
 <div class="modal" id="mMed" role="dialog" aria-modal="true" aria-labelledby="mMedT">
  <div class="box">
   <div class="box-h"><h3 id="mMedT">Remédio</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <div class="acts" style="margin:0 0 10px" id="medQuick">
+    <button type="button" class="btn btn-2 btn-sm" data-act="voiceMed">🎙️ Falar o remédio</button>
+    <button type="button" class="btn btn-2 btn-sm" data-act="scanKind" data-id="receita">📷 Ler da receita</button>
+  </div>
   <form id="fMed">
    <input type="hidden" name="id" />
-   <div class="fg"><label>Nome do remédio</label><input class="fc" name="name" required placeholder="Ex.: Sinvastatina" /></div>
-   <div class="fg"><label>Dosagem</label><input class="fc" name="dose" required placeholder="Ex.: 20mg" /></div>
-   <div class="fg"><label>Horários</label><div class="times" id="timesBox"></div>
-     <button type="button" class="btn btn-2 btn-sm" data-act="addTime" style="margin-top:6px">➕ Outro horário</button></div>
-   <div class="fg"><label>Como tomar</label><input class="fc" name="instr" placeholder="Ex.: 1 comprimido após o café" /></div>
-   <div class="fg"><label>Quantos comprimidos por vez</label><input class="fc" name="perDose" type="number" min="0.25" step="0.25" value="1" inputmode="decimal" /></div>
-   <div class="fg"><label>Especialidade</label><input class="fc" name="specialty" list="dlSpec" placeholder="Ex.: Cardiologia" /></div>
-   <div class="fg"><label>Médico que receitou</label><input class="fc" name="doctor" list="dlDoc" placeholder="Ex.: Dr. Carlos Mendes" /></div>
-   <div class="fg"><label>CRM</label><input class="fc" name="crm" placeholder="Ex.: CRM-ES 1234" /></div>
-   <fieldset><legend>Estoque em casa (opcional)</legend>
-     <div class="fg"><label>Quantos comprimidos tem hoje?</label><input class="fc" name="stockCount" type="number" min="0" inputmode="numeric" />
-     <div class="hint">O app desconta sozinho a cada “Já tomei” e avisa quando faltar 7 dias.</div></div>
-     <div class="fg" style="margin:0"><label>Receita vale até</label><input class="fc" name="recipeValid" type="date" /></div>
+   <fieldset><legend>💊 Qual remédio</legend>
+     <div class="fg"><label>Nome do remédio (como está na caixa)</label><input class="fc" name="name" required placeholder="Ex.: Glifage, Aradois, Losartana" /></div>
+     <div class="fg"><label>Nome genérico / fórmula (princípio ativo)</label><input class="fc" name="generic" list="dlGeneric" placeholder="Ex.: losartana potássica" /></div>
+     <div class="fg"><label>Laboratório (opcional)</label><input class="fc" name="lab" placeholder="Ex.: EMS, Medley, Eurofarma" /></div>
+     <div class="fg"><label>Dosagem / concentração</label><input class="fc" name="dose" required placeholder="Ex.: 50mg • 500mg/5ml • 100 UI/ml" /></div>
+     <div class="fg" style="margin:0"><label>Para que serve</label><input class="fc" name="purpose" placeholder="Ex.: pressão alta, diabetes, colesterol" /></div>
    </fieldset>
-   <div class="fg"><label>Foto da receita (fica guardada no celular)</label><input class="fc" name="photo" type="file" accept="image/*" /></div>
+   <fieldset><legend>🧴 Tipo e modo de usar</legend>
+     <div class="fg"><label>Tipo do remédio</label><select class="fc" name="form" id="medForm"></select></div>
+     <div class="fg"><label>Modo de usar</label><select class="fc" name="route" id="medRoute"></select></div>
+     <div class="grid2">
+       <div class="fg"><label id="perDoseLbl">Quantidade por vez</label><input class="fc" name="perDose" type="number" min="0.1" step="0.1" value="1" inputmode="decimal" /></div>
+       <div class="fg"><label>Com a comida</label><select class="fc" name="withFood"><option>Tanto faz</option><option>Em jejum</option><option>Antes da refeição</option><option>Junto com a refeição</option><option>Depois da refeição</option><option>Antes de dormir</option></select></div>
+     </div>
+     <div class="fg" style="margin:0"><label>Observações de uso</label><input class="fc" name="instr" placeholder="Ex.: não deitar por 30 minutos depois" /></div>
+   </fieldset>
+   <fieldset><legend>⏰ Quando tomar</legend>
+     <div class="fg"><label>Horários</label><div class="times" id="timesBox"></div>
+       <button type="button" class="btn btn-2 btn-sm" data-act="addTime" style="margin-top:6px">➕ Outro horário</button></div>
+     <div class="fg"><label>Em quais dias</label><select class="fc" name="freqType" id="freqType">
+       <option value="todos">Todos os dias</option><option value="semana">Só em alguns dias da semana</option><option value="intervalo">Dia sim, dia não (ou a cada X dias)</option></select></div>
+     <div class="fg" id="freqWeek"><div class="wdays"></div></div>
+     <div class="fg" id="freqEvery"><label>A cada quantos dias</label><input class="fc" name="every" type="number" min="2" max="60" value="2" inputmode="numeric" /></div>
+     <div class="grid2">
+       <div class="fg"><label>Começa em</label><input class="fc" name="start" type="date" /></div>
+       <div class="fg"><label>Termina em <span class="small muted">(vazio = contínuo)</span></label><input class="fc" name="end" type="date" /></div>
+     </div>
+   </fieldset>
+   <fieldset><legend>👨‍⚕️ Quem receitou</legend>
+     <div class="fg"><label>Especialidade</label><input class="fc" name="specialty" list="dlSpec" placeholder="Ex.: Cardiologia" /></div>
+     <div class="fg"><label>Médico</label><input class="fc" name="doctor" list="dlDoc" placeholder="Ex.: Dr. Carlos Mendes" /></div>
+     <div class="grid2"><div class="fg"><label>CRM</label><input class="fc" name="crm" placeholder="CRM-ES 1234" /></div>
+     <div class="fg"><label>Receita vale até</label><input class="fc" name="recipeValid" type="date" /></div></div>
+   </fieldset>
+   <fieldset><legend>📦 Estoque em casa</legend>
+     <div class="fg"><label id="stockLbl">Quantos tem em casa hoje</label><input class="fc" name="stockCount" type="number" min="0" step="any" inputmode="decimal" placeholder="Deixe vazio se não quiser controlar" />
+       <div class="hint">O app desconta a cada “Já tomei” e soma as compras registradas. Avisa quando estiver acabando.</div></div>
+     <div id="buyBox"></div>
+   </fieldset>
+   <fieldset><legend>🏥 Retirada gratuita</legend>
+     <div class="fg"><label>Retira de graça em</label><select class="fc" name="pickupProgram" id="pickupProgram">
+       <option value="">Não retiro de graça</option><option>Farmácia Popular</option><option>Farmácia Cidadã</option><option>Posto de saúde / UBS</option><option>Outro programa</option></select></div>
+     <div id="pickupFields">
+       <div class="fg"><label>Onde retira (farmácia / endereço)</label><input class="fc" name="pickupPlace" placeholder="Ex.: Farmácia Cidadã de Vila Velha" /></div>
+       <div class="grid2"><div class="fg"><label>Próxima retirada</label><input class="fc" name="pickupNext" type="datetime-local" /></div>
+       <div class="fg"><label>Repetir a cada (dias)</label><input class="fc" name="pickupEvery" type="number" min="1" value="30" inputmode="numeric" /></div></div>
+       <div class="fg" style="margin:0"><label>Quantidade que retira a cada vez</label><input class="fc" name="pickupQty" type="number" min="0" step="any" inputmode="decimal" placeholder="Ex.: 30" /></div>
+     </div>
+   </fieldset>
+   <div class="fg"><label>Foto da receita (opcional)</label><input class="fc" name="photo" type="file" accept="image/*" /></div>
    <label class="check" id="medActiveWrap"><input type="checkbox" name="suspended" /> Remédio suspenso pelo médico</label>
    <button class="btn btn-ok btn-wide" type="submit">💾 Salvar remédio</button>
    <div class="acts" id="medExtra"></div>
+  </form>
+ </div>
+</div>
+
+<!-- Compra -->
+<div class="modal" id="mBuy" role="dialog" aria-modal="true">
+ <div class="box">
+  <div class="box-h"><h3 id="mBuyT">🛒 Registrar compra</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <form id="fBuy">
+   <input type="hidden" name="medId" />
+   <div class="fg"><label>Remédio</label><select class="fc" name="med" id="buyMedSel"></select></div>
+   <div class="grid2">
+     <div class="fg"><label>Caixas / frascos</label><input class="fc" name="boxes" type="number" min="1" value="1" inputmode="numeric" /></div>
+     <div class="fg"><label id="buyUnitLbl">Quantidade em cada caixa</label><input class="fc" name="perBox" type="number" min="0" step="any" inputmode="decimal" placeholder="Ex.: 30" /></div>
+   </div>
+   <div class="grid2">
+     <div class="fg"><label>Valor pago (total, R$)</label><input class="fc" name="price" type="text" inputmode="decimal" placeholder="Ex.: 25,90" /></div>
+     <div class="fg"><label>Data</label><input class="fc" name="date" type="date" /></div>
+   </div>
+   <div class="fg"><label>Onde</label><input class="fc" name="store" list="dlStore" placeholder="Ex.: Drogaria São Paulo" /></div>
+   <div class="fg"><label>Tipo</label><select class="fc" name="origin"><option>Compra</option><option>Farmácia Popular (grátis)</option><option>Farmácia Cidadã (grátis)</option><option>Posto de saúde (grátis)</option><option>Amostra grátis</option><option>Doação</option></select></div>
+   <button class="btn btn-ok btn-wide" type="submit">💾 Somar ao estoque</button>
   </form>
  </div>
 </div>
@@ -296,7 +372,7 @@ body.hc .toast{background:#ff0;color:#000}
   <form id="fAppt">
    <input type="hidden" name="id" />
    <div class="fg"><label>Tipo</label><select class="fc" name="type">
-     <option>Consulta</option><option>Retorno</option><option>Exame de laboratório</option><option>Exame de imagem</option><option>Outro</option></select></div>
+     <option>Consulta</option><option>Retorno</option><option>Exame de laboratório</option><option>Exame de imagem</option><option>Retirada de remédio</option><option>Vacina</option><option>Outro</option></select></div>
    <div class="fg"><label>Descrição</label><input class="fc" name="title" required placeholder="Ex.: Hemograma e glicemia" /></div>
    <div class="fg"><label>Especialidade</label><input class="fc" name="specialty" list="dlSpec" /></div>
    <div class="fg"><label>Médico</label><input class="fc" name="doctor" list="dlDoc" /></div>
@@ -330,18 +406,18 @@ body.hc .toast{background:#ff0;color:#000}
  </div>
 </div>
 
-<!-- Documento -->
+<!-- Documento (dados) -->
 <div class="modal" id="mDoc" role="dialog" aria-modal="true">
  <div class="box">
-  <div class="box-h"><h3>📷 Guardar documento</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <div class="box-h"><h3 id="mDocT">📄 Guardar documento</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <div id="docPages" class="row" style="gap:6px;margin-bottom:10px"></div>
   <form id="fDocForm">
-   <div class="fg"><label>Tipo</label><select class="fc" name="kind"><option>Receita</option><option>Pedido de exame</option><option>Resultado de exame</option><option>Laudo</option><option>Atestado</option><option>Outro</option></select></div>
+   <div class="fg"><label>Tipo</label><select class="fc" name="kind"><option>Receita</option><option>Pedido de exame</option><option>Resultado de exame</option><option>Laudo</option><option>Marcação de consulta</option><option>Nota fiscal</option><option>Comprovante de farmácia</option><option>Atestado</option><option>Outro</option></select></div>
    <div class="fg"><label>Título</label><input class="fc" name="title" required placeholder="Ex.: Hemograma de novembro" /></div>
    <div class="fg"><label>Especialidade</label><input class="fc" name="specialty" list="dlSpec" /></div>
    <div class="fg"><label>Médico</label><input class="fc" name="doctor" list="dlDoc" /></div>
    <div class="fg"><label>Data do documento</label><input class="fc" name="date" type="date" /></div>
    <div class="fg"><label>Ligado ao remédio (opcional)</label><select class="fc" name="medId" id="docMedSel"></select></div>
-   <div class="fg"><label>Foto</label><input class="fc" name="photo" type="file" accept="image/*" required /></div>
    <button class="btn btn-ok btn-wide" type="submit">💾 Guardar</button>
   </form>
  </div>
@@ -351,18 +427,39 @@ body.hc .toast{background:#ff0;color:#000}
 <div class="modal" id="mView" role="dialog" aria-modal="true">
  <div class="box">
   <div class="box-h"><div><h3 id="vwT"></h3><div class="small muted" id="vwSub"></div></div><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
-  <div class="viewport" id="vwPort"><div class="paper" id="vwPaper"><img id="vwImg" alt="Documento" /><div class="hl" id="vwHl"></div></div></div>
+  <div class="row between" id="vwNav" style="margin-bottom:6px">
+    <button class="btn btn-2 btn-sm" data-act="vwPage" data-id="-1" aria-label="Página anterior">◀</button>
+    <b id="vwPageLbl"></b>
+    <button class="btn btn-2 btn-sm" data-act="vwPage" data-id="1" aria-label="Próxima página">▶</button>
+  </div>
+  <div class="viewport" id="vwPort"><div class="paper" id="vwPaper"><img id="vwImg" alt="Documento" /><div id="vwLines"></div><div class="hl" id="vwHl"></div></div></div>
   <div class="hint" id="vwHint"></div>
+  <div class="acts">
+    <button class="btn btn-ok" data-act="readAll">🔊 Ler tudo</button>
+    <button class="btn btn-2" data-act="readPart" id="vwReadPart">✋ Ler uma parte</button>
+    <button class="btn btn-2 btn-sm" data-act="vwText">📝 Texto</button>
+    <button class="btn btn-2 btn-sm" data-act="stopRead">⏹️ Parar</button>
+  </div>
+  <div id="vwTextBox" style="display:none" class="card"></div>
   <div class="acts">
     <button class="btn btn-2 btn-sm" data-act="zoom" data-id="0.5">🔍 Ampliar</button>
     <button class="btn btn-2 btn-sm" data-act="zoom" data-id="-0.5">➖ Diminuir</button>
-    <button class="btn btn-2 btn-sm" data-act="zoom" data-id="0">100%</button>
     <button class="btn btn-2 btn-sm" data-act="markBox" id="vwMark">🖍️ Marcar posologia</button>
   </div>
   <div class="acts">
-    <button class="btn btn-ok" data-act="speakDoc">🔊 Ouvir</button>
+    <button class="btn btn-2 btn-sm" data-act="docPdf">📄 Salvar PDF</button>
+    <button class="btn btn-2 btn-sm" data-act="docOcr" id="vwOcr">🔎 Reconhecer texto</button>
+    <button class="btn btn-2 btn-sm" data-act="docAddPage" id="vwAddPage">➕ Página</button>
     <button class="btn btn-2 btn-sm" data-act="delDoc" id="vwDel">🗑️ Apagar</button>
   </div>
+ </div>
+</div>
+
+<!-- Leitura de foto: revisão -->
+<div class="modal" id="mScan" role="dialog" aria-modal="true">
+ <div class="box">
+  <div class="box-h"><h3 id="scT">📷 Ler documento</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <div id="scBody"></div>
  </div>
 </div>
 
@@ -399,11 +496,49 @@ body.hc .toast{background:#ff0;color:#000}
  </div>
 </div>
 
+<!-- Notificações e avisos -->
+<div class="modal" id="mNotif" role="dialog" aria-modal="true">
+ <div class="box">
+  <div class="box-h"><h3>🔔 Notificações e avisos</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
+  <form id="fNotif">
+   <fieldset><legend>📱 Neste celular</legend>
+     <label class="check"><input type="checkbox" name="dose" /> ⏰ Alarme na hora de cada remédio</label>
+     <div class="fg"><label>Lembrar de novo se não confirmar</label><select class="fc" name="followUp"><option value="0">Não lembrar de novo</option><option value="15">Depois de 15 minutos</option><option value="30">Depois de 30 minutos</option><option value="60">Depois de 1 hora</option></select></div>
+     <label class="check"><input type="checkbox" name="daily" /> ☀️ Resumo do dia (remédios e compromissos)</label>
+     <div class="fg"><label>Horário do resumo do dia</label><input class="fc" type="time" name="dailyTime" /></div>
+     <label class="check"><input type="checkbox" name="apptEve" /> 📅 Consulta, exame ou retirada: aviso na véspera</label>
+     <div class="fg"><label>Horário do aviso da véspera</label><input class="fc" type="time" name="apptEveTime" /></div>
+     <div class="fg"><label>Aviso no dia, antes do horário</label><select class="fc" name="apptBefore"><option value="0">Não avisar</option><option value="1">1 hora antes</option><option value="2">2 horas antes</option><option value="3">3 horas antes</option></select></div>
+     <label class="check"><input type="checkbox" name="lowStock" /> 🛒 Remédio acabando</label>
+     <div class="fg" style="margin:0"><label>Avisar quando faltar quantos dias</label><input class="fc" type="number" name="lowDays" min="1" max="30" inputmode="numeric" /></div>
+   </fieldset>
+   <fieldset><legend>👨‍👩‍👧 Para a família (grupo do Telegram)</legend>
+     <div class="hint" id="famHint" style="margin-bottom:6px"></div>
+     <label class="check"><input type="checkbox" name="fTaken" /> ✅ Cada remédio tomado</label>
+     <label class="check"><input type="checkbox" name="fMissed" /> ❌ Remédio esquecido (sem confirmação depois de 1 hora)</label>
+     <div class="fg"><label>❤️ Medidas de pressão e glicose</label><select class="fc" name="fVitals"><option value="alertas">Só quando estiver fora do normal</option><option value="todas">Todas as medidas</option><option value="nao">Não enviar</option></select></div>
+     <label class="check"><input type="checkbox" name="fAppts" /> 📅 Consulta, exame ou retirada marcada</label>
+     <label class="check"><input type="checkbox" name="fBuys" /> 🛒 Compras e retiradas de remédio</label>
+     <div class="fg"><label>📋 Boletim de saúde</label><select class="fc" name="fReport"><option value="diario">Todo dia</option><option value="semanal">Toda semana</option><option value="off">Só quando tocar em “Avisar a família”</option></select></div>
+     <div class="grid2"><div class="fg"><label>Horário do boletim</label><input class="fc" type="time" name="fReportTime" /></div>
+       <div class="fg"><label>Dia (se semanal)</label><select class="fc" name="fReportDay"></select></div></div>
+     <div class="fg" style="margin:0"><label>📊 Planilha Excel e cópia de segurança</label><select class="fc" name="exportFreq"><option value="semanal">Toda semana</option><option value="diario">Todo dia à noite</option><option value="off">Só quando eu pedir</option></select></div>
+   </fieldset>
+   <button class="btn btn-ok btn-wide" type="submit">💾 Salvar</button>
+  </form>
+ </div>
+</div>
+
 <!-- Ajustes -->
 <div class="modal" id="mCfg" role="dialog" aria-modal="true">
  <div class="box">
   <div class="box-h"><h3>⚙️ Ajustes</h3><button class="x" data-act="close" aria-label="Fechar">✕</button></div>
   <form id="fCfg">
+   <button type="button" class="btn btn-ok btn-wide" data-act="openNotif" style="margin-bottom:14px">🔔 Notificações e avisos à família</button>
+   <fieldset><legend>📱 Este celular é</legend>
+     <select class="fc" name="role"><option value="paciente">Da pessoa que toma os remédios (toca os alarmes)</option><option value="acompanhante">De quem acompanha (filho, cuidador)</option></select>
+     <div class="hint">No celular de quem acompanha, os alarmes dos remédios ficam desligados e os avisos automáticos para a família saem só do celular da paciente (para não chegar repetido).</div>
+   </fieldset>
    <fieldset><legend>👤 Paciente</legend>
      <div class="fg"><label>Nome</label><input class="fc" name="patientName" /></div>
      <div class="fg" style="margin:0"><label>Foto</label><input class="fc" type="file" accept="image/*" id="cfgPhoto" /></div>
@@ -438,10 +573,19 @@ body.hc .toast{background:#ff0;color:#000}
        <option value="compartilhar">Abrir o WhatsApp para eu escolher o grupo</option>
        <option value="automatico">Automático, pela planilha (notificação no celular dos filhos)</option></select>
        <div class="hint">No automático, os filhos cadastrados na aba “Família” da planilha recebem notificação (app ntfy), e-mail ou Telegram. Alertas de remédio esquecido e de medida fora do normal saem da planilha mesmo com este celular desligado.</div></div>
-     <div class="fg" style="margin:0"><label>Quando avisar</label><select class="fc" name="notify">
-       <option value="alertas">Só quando uma medida estiver fora do normal</option>
-       <option value="cada">A cada remédio tomado e a cada medida</option>
-       <option value="manual">Só quando eu tocar em “Avisar a família”</option></select></div>
+   </fieldset>
+   <fieldset><legend>🔄 Usar em mais de um celular</legend>
+     <div class="hint" id="syncStatus" style="font-size:1rem;margin-bottom:6px"></div>
+     <button type="button" class="btn btn-ok btn-wide" data-act="syncOpen">🔄 Configurar (passo a passo)</button>
+   </fieldset>
+   <fieldset><legend>🤖 Leitura com IA (opcional)</legend>
+     <div class="hint" style="margin-bottom:8px">O celular já lê texto impresso sozinho. A IA ajuda com <b>letra de médico</b> e papéis difíceis. Ela precisa de internet e de uma chave da empresa escolhida, que pode cobrar pelo uso.</div>
+     <div class="fg"><label>Empresa</label><select class="fc" name="aiProvider"><option value="">Não usar IA</option><option value="gemini">Google Gemini</option><option value="anthropic">Anthropic Claude</option></select></div>
+     <div class="fg"><label>Chave da API</label><input class="fc" name="aiKey" type="password" autocomplete="off" placeholder="Cole a chave aqui" />
+       <div class="hint">Gemini: aistudio.google.com/apikey • Claude: console.anthropic.com → API Keys. A chave fica só neste celular.</div></div>
+     <div class="fg"><label>Modelo (opcional)</label><input class="fc" name="aiModel" placeholder="Vazio = gemini-flash-latest / claude-haiku-5-5" /></div>
+     <label class="check"><input type="checkbox" name="aiAuto" /> Usar a IA sempre (não só quando o celular não conseguir ler)</label>
+     <label class="check"><input type="checkbox" name="aiConsent" /> Concordo em enviar as fotos dos documentos para a empresa escolhida, só para leitura</label>
    </fieldset>
    <fieldset><legend>⚙️ Avançado: planilha Google online</legend>
      <div class="hint" style="margin-bottom:8px">Opcional. Só para quem instalou a planilha Google com Apps Script.</div>
@@ -455,7 +599,8 @@ body.hc .toast{background:#ff0;color:#000}
      <div class="hint" id="sheetInfo"></div>
    </fieldset>
    <fieldset><legend>⏰ Lembretes</legend>
-     <button type="button" class="btn btn-2 btn-wide" data-act="askNotif">🔔 Permitir avisos na tela</button>
+     <button type="button" class="btn btn-2 btn-wide" data-act="askNotif">🔔 Permitir avisos e alarmes</button>
+     <button type="button" class="btn btn-2 btn-wide native-only" data-act="testAlarm" style="margin-top:6px">⏰ Testar o alarme (toca em 30 segundos)</button>
      <div class="hint">Com o app aberto ou em segundo plano recente, ele avisa e fala na hora. Para alarme garantido com o celular bloqueado, use “⏰ Alarme” em cada remédio (cria no calendário do celular) ou ligue a planilha (cria na Google Agenda).</div>
    </fieldset>
    <details><summary>🎯 Metas das medidas (combine com o médico)</summary>
@@ -488,7 +633,7 @@ body.hc .toast{background:#ff0;color:#000}
  </div>
 </div>
 
-<datalist id="dlSpec"></datalist><datalist id="dlDoc"></datalist>
+<datalist id="dlSpec"></datalist><datalist id="dlDoc"></datalist><datalist id="dlGeneric"></datalist><datalist id="dlStore"></datalist>
 
 <script>
 'use strict';
@@ -497,7 +642,7 @@ body.hc .toast{background:#ff0;color:#000}
    Dados: localStorage (cadastros e registros) + IndexedDB (fotos)
    Planilha: Google Apps Script (fila offline, envio em lote)
    ===================================================================== */
-const VERSION = '3.0.0';
+const VERSION = '4.0.0';
 const LS_KEY = '@agenda_medica_v3';
 /* ID da PLANILHA-MODELO (pública, só leitura). Com ele, o botão “Criar a planilha da família” faz uma cópia
    com 1 toque — a cópia já vem com todo o código. Deixe '' se ainda não criou o modelo. */
@@ -520,6 +665,15 @@ const toLocalInput = d => `${dateKey(d)}T${hm(d)}`;
 const sayTime = t => { const [h, m] = t.split(':').map(Number); return m ? `${h} e ${m}` : `${h} horas`; };
 const num = v => (v === '' || v == null || isNaN(Number(v))) ? null : Number(v);
 
+/* ---------- app nativo (Android via Capacitor) ---------- */
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const plug = n => NATIVE ? ((window.Capacitor.Plugins || {})[n] || (window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin(n) : null)) : null;
+function openExternal(url) {
+  if (NATIVE) { const al = plug('AppLauncher'); if (al) { al.openUrl({ url }).catch(() => { location.href = url; }); return; } }
+  window.open(url, '_blank', 'noopener');
+}
+const blobToBase64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+
 /* ---------- estado ---------- */
 const DEFAULT_TARGETS = { sisMax: 140, diaMax: 90, sisMin: 90, diaMin: 60, sisUrg: 180, diaUrg: 120, gMin: 70, gUrgMin: 54, gJejum: 130, gPos: 180, gUrgMax: 300 };
 const DEFAULT_CONFIG = {
@@ -529,7 +683,11 @@ const DEFAULT_CONFIG = {
   sendMode: 'compartilhar', notify: 'alertas',
   sheetUrl: '', sheetToken: '', fontScale: 1, contrast: false, onboarded: false,
   tgToken: '', tgBot: '', tgBotName: '', tgChat: '', tgChatTitle: '',
-  exportFreq: 'semanal', exportBackup: true,
+  exportFreq: 'semanal', exportBackup: true, role: 'paciente',
+  notif: { dose: true, followUp: 30, daily: true, dailyTime: '07:30', apptEve: true, apptEveTime: '18:00', apptBefore: 2, lowStock: true, lowDays: 7 },
+  fam: { taken: false, missed: true, vitals: 'alertas', appts: true, buys: false, report: 'semanal', reportTime: '20:00', reportDay: 0 },
+  ai: { provider: '', key: '', model: '', consent: false },
+  syncChat: '', syncChatTitle: '', syncOn: false, deviceId: '', deviceName: '',
   targets: { ...DEFAULT_TARGETS }
 };
 
@@ -558,7 +716,7 @@ function seed() {
       { id: 'v1', type: 'pressao', sis: 120, dia: 80, pulso: 72, at: at(8, 15), level: 'normal', label: 'Normal', origin: 'Exemplo', sample: true },
       { id: 'v2', type: 'glicose', val: 96, context: 'Em jejum', at: at(7, 45), level: 'normal', label: 'Normal', origin: 'Exemplo', sample: true }
     ],
-    docs: [], queue: [], tgQueue: [], lastSync: null, lastPull: null
+    docs: [], queue: [], tgQueue: [], deleted: {}, lastSync: null, lastPull: null
   };
 }
 
@@ -569,6 +727,13 @@ function load() {
       const s = JSON.parse(raw);
       s.config = { ...DEFAULT_CONFIG, ...(s.config || {}) };
       s.config.targets = { ...DEFAULT_TARGETS, ...((s.config || {}).targets || {}) };
+      const raw0 = JSON.parse(raw).config || {};
+      s.config.notif = { ...DEFAULT_CONFIG.notif, ...(raw0.notif || {}) };
+      s.config.fam = { ...DEFAULT_CONFIG.fam, ...(raw0.fam || {}) };
+      s.config.ai = { ...DEFAULT_CONFIG.ai, ...(raw0.ai || {}) };
+      if (!raw0.fam && raw0.notify) { if (raw0.notify === 'cada') { s.config.fam.taken = true; s.config.fam.vitals = 'todas'; } if (raw0.notify === 'manual') { s.config.fam.vitals = 'nao'; s.config.fam.missed = false; } }
+      for (const d of s.docs || []) if (!d.pages) d.pages = d.imageId ? [{ imageId: d.imageId }] : [];
+      if (!s.deleted) s.deleted = {};
       for (const k of ['meds', 'doses', 'appts', 'vitals', 'docs', 'queue', 'tgQueue']) if (!Array.isArray(s[k])) s[k] = [];
       return s;
     }
@@ -576,11 +741,16 @@ function load() {
   return seed();
 }
 let state = load();
+const HOOKS = { save: [], tick: [], visible: [], boot: [] };
 function save() {
+  if (NATIVE) scheduleSoon();
+  for (const f of HOOKS.save) try { f(); } catch (e) {}
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
   catch (e) { toast('⚠️ Memória do celular cheia. Salve uma cópia de segurança e apague fotos antigas.'); }
 }
 const cfg = () => state.config;
+if (!cfg().notif) { cfg().notif = { ...DEFAULT_CONFIG.notif }; cfg().fam = { ...DEFAULT_CONFIG.fam }; cfg().ai = { ...DEFAULT_CONFIG.ai }; }
+if (!cfg().deviceId) { cfg().deviceId = uid('dev'); }
 const T = () => cfg().targets;
 
 /* ---------- fotos (IndexedDB) ---------- */
@@ -615,6 +785,39 @@ function compressImage(file, max = 1400, q = 0.75) {
   });
 }
 
+/* ---------- tipos de remédio e modos de usar ---------- */
+const FORMS = [
+  ['comprimido', 'Comprimido', 'comprimido(s)', '💊', 'Engolir com água'], ['capsula', 'Cápsula', 'cápsula(s)', '💊', 'Engolir com água'],
+  ['sublingual', 'Comprimido sublingual', 'comprimido(s)', '👅', 'Debaixo da língua (sublingual)'], ['mastigavel', 'Comprimido mastigável', 'comprimido(s)', '💊', 'Mastigar'],
+  ['efervescente', 'Comprimido efervescente', 'comprimido(s)', '🥤', 'Dissolver em água'], ['gotas', 'Gotas (oral)', 'gota(s)', '💧', 'Pingar na boca ou num pouco de água'],
+  ['xarope', 'Xarope / solução oral', 'ml', '🥄', 'Beber (medir no copinho)'], ['sache', 'Sachê / pó', 'sachê(s)', '🥤', 'Dissolver em água'],
+  ['cha', 'Chá / fitoterápico', 'xícara(s)', '🍵', 'Beber (chá)'], ['injetavel', 'Injetável', 'ml', '💉', 'Injeção no músculo'],
+  ['insulina', 'Insulina', 'unidade(s) UI', '💉', 'Injeção embaixo da pele (caneta/seringa)'], ['pomada', 'Pomada / creme / gel', 'aplicação(ões)', '🧴', 'Passar na pele'],
+  ['inalador', 'Inalador (bombinha)', 'jato(s)', '🌬️', 'Inalar pela boca'], ['nebulizacao', 'Nebulização', 'ml', '🌫️', 'Nebulizar (inalação com aparelho)'],
+  ['colirio', 'Colírio', 'gota(s)', '👁️', 'Pingar nos olhos'], ['spray', 'Spray nasal', 'jato(s)', '👃', 'Aplicar no nariz'],
+  ['adesivo', 'Adesivo', 'adesivo(s)', '🩹', 'Colar na pele'], ['supositorio', 'Supositório', 'unidade(s)', '💊', 'Via retal'],
+  ['outro', 'Outro', 'unidade(s)', '💊', 'Conforme orientação médica']
+];
+const ROUTES = ['Engolir com água', 'Mastigar', 'Dissolver em água', 'Debaixo da língua (sublingual)', 'Pingar na boca ou num pouco de água', 'Beber (medir no copinho)', 'Beber (chá)',
+  'Injeção no músculo', 'Injeção embaixo da pele (caneta/seringa)', 'Injeção na veia (feita por profissional)', 'Passar na pele', 'Colar na pele', 'Inalar pela boca',
+  'Nebulizar (inalação com aparelho)', 'Pingar nos olhos', 'Aplicar no nariz', 'Pingar no ouvido', 'Via retal', 'Via vaginal', 'Conforme orientação médica'];
+const formOf = m => FORMS.find(f => f[0] === (m.form || 'comprimido')) || FORMS[0];
+const unitOf = m => formOf(m)[2];
+const WD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], WDL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+function freqLabel(m) {
+  const f = m.freq || {}; let t = f.type === 'semana' ? (f.days || []).sort().map(d => WD[d]).join(', ') : f.type === 'intervalo' ? (f.every == 2 ? 'Dia sim, dia não' : `A cada ${f.every} dias`) : 'Todos os dias';
+  if (f.end) t += ` • até ${fmtD(f.end)}`; return t;
+}
+function isDue(m, dk) {
+  const f = m.freq || {}; if (f.start && dk < f.start) return false; if (f.end && dk > f.end) return false;
+  if (f.type === 'semana') return (f.days || []).includes(parseLocal(dk).getDay());
+  if (f.type === 'intervalo') { const st = parseLocal(f.start || dateKey(new Date(m.createdAt || Date.now()))), n = Math.round((parseLocal(dk) - st) / 864e5); return n >= 0 && n % (Number(f.every) || 2) === 0; }
+  return true;
+}
+const perDayFactor = m => { const f = m.freq || {}; return f.type === 'semana' ? Math.max(1, (f.days || []).length) / 7 : f.type === 'intervalo' ? 1 / (Number(f.every) || 2) : 1; };
+const money = v => (num(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const parseMoney = v => { const s = String(v || '').replace(/[^\d,.-]/g, ''); if (!s) return null; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return isNaN(n) ? null : n; };
+
 /* ---------- regras de saúde ---------- */
 function evalBP(s, d, p) {
   const t = T(); let level = 'normal', label = 'Normal';
@@ -642,7 +845,7 @@ const activeMeds = () => liveMeds().filter(m => m.active !== false);
 const doseId = (medId, date, time) => `d_${medId}_${date.replace(/-/g, '')}_${time.replace(':', '')}`;
 function daySlots(date = dateKey()) {
   const out = [], isToday = date === dateKey(), nm = nowMin();
-  for (const m of activeMeds()) for (const t of (m.times || [])) {
+  for (const m of activeMeds()) for (const t of (isDue(m, date) ? (m.times || []) : [])) {
     const id = doseId(m.id, date, t), rec = state.doses.find(d => d.id === id);
     let st;
     if (rec && rec.status === 'tomado') st = 'tomado';
@@ -658,24 +861,26 @@ function daySlots(date = dateKey()) {
   return out.sort((a, b) => toMin(a.time) - toMin(b.time) || a.med.name.localeCompare(b.med.name));
 }
 function stockNow(m) {
-  const c = num(m.stockCount); if (c == null) return null;
-  const since = m.stockDate || '1970';
+  const c = num(m.stockCount), buys = (m.purchases || []).filter(b => !b.deleted);
+  if (c == null && !buys.length) return null;
+  const since = c != null ? (m.stockDate || '1970') : buys.map(b => b.at).sort()[0];
+  const added = buys.filter(b => c == null || (b.at || '') > since).reduce((s, b) => s + (num(b.qty) || 0), 0);
   const taken = state.doses.filter(d => d.medId === m.id && d.status === 'tomado' && (d.takenAt || '') >= since).length;
-  return Math.max(0, c - (num(m.perDose) || 1) * taken);
+  return Math.max(0, Math.round(((c || 0) + added - (num(m.perDose) || 1) * taken) * 10) / 10);
 }
 function daysLeft(m) {
   const s = stockNow(m); if (s == null) return null;
-  return Math.floor(s / ((num(m.perDose) || 1) * Math.max(1, (m.times || []).length)));
+  return Math.floor(s / ((num(m.perDose) || 1) * Math.max(1, (m.times || []).length) * perDayFactor(m)));
 }
 function recipeExpired(m) { return m.recipeValid && parseLocal(m.recipeValid) < parseLocal(dateKey()); }
-function lowStockMeds() { return activeMeds().filter(m => { const d = daysLeft(m); return d != null && d <= 7; }); }
+function lowStockMeds() { const lim = (cfg().notif || {}).lowDays || 7; return activeMeds().filter(m => { const d = daysLeft(m); return d != null && d <= lim; }); }
 
 function markTaken(ids, origin = 'Botão') {
   const takenAt = new Date().toISOString(), slots = daySlots(), names = [];
   for (const id of ids) {
     const s = slots.find(x => x.id === id); if (!s || s.st === 'tomado') continue;
     const rec = { id, medId: s.med.id, medName: s.med.name, dose: s.med.dose, date: dateKey(), time: s.time, status: 'tomado',
-      takenAt, origin, late: s.st === 'atrasado', sample: !!s.med.sample };
+      takenAt, origin, late: s.st === 'atrasado', sample: !!s.med.sample, updatedAt: takenAt };
     const i = state.doses.findIndex(d => d.id === id); if (i >= 0) state.doses[i] = rec; else state.doses.push(rec);
     enqueue('dose', rec); names.push(`${s.med.name} ${s.med.dose}`);
   }
@@ -684,13 +889,13 @@ function markTaken(ids, origin = 'Botão') {
   const praise = ['Continue assim!', 'Você está cuidando muito bem da sua saúde.', 'Parabéns pelo cuidado!'][Math.floor(Math.random() * 3)];
   let txt = `Muito bem, ${firstName()}! Registrei ${names.join(' e ')}. ${praise}`;
   const low = lowStockMeds().filter(m => ids.some(id => id.includes(`_${m.id}_`)));
-  if (low.length) txt += ` Atenção: o ${low[0].name} está acabando. Peça para a família comprar.`;
+  if (low.length) txt += ` Atenção: o remédio ${low[0].name} está acabando. Peça para a família comprar.`;
   speak(txt);
-  autoNotify(`✅ *Remédio tomado*\n👤 ${cfg().patientName}\n💊 ${names.join('\n💊 ')}\n⏰ ${hm()} de ${fmtD(dateKey())}`, 'normal');
+  autoNotify(`✅ *Remédio tomado*\n👤 ${cfg().patientName}\n💊 ${names.join('\n💊 ')}\n⏰ ${hm()} de ${fmtD(dateKey())}`, 'normal', 'dose');
 }
 function undoTaken(id) {
   const rec = state.doses.find(d => d.id === id); if (!rec) return;
-  rec.status = 'desfeito'; rec.undoneAt = new Date().toISOString();
+  rec.status = 'desfeito'; rec.undoneAt = rec.updatedAt = new Date().toISOString();
   enqueue('dose', rec); save(); render(); speak('Pronto, desfiz a marcação.');
 }
 function firstName() {
@@ -725,6 +930,7 @@ function pickVoice() {
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 function speak(text, show = true) {
   if (show) feedback('🔊 ' + text);
+  if (NATIVE && plug('TextToSpeech')) { const tts = plug('TextToSpeech'); tts.stop().catch(() => {}).finally(() => tts.speak({ text: String(text), lang: 'pt-BR', rate: 0.9, pitch: 1.0, volume: 1.0 }).catch(() => {})); return; }
   if (!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
   for (const part of String(text).match(/[^.!?]+[.!?]*/g) || []) {
@@ -738,7 +944,21 @@ function feedback(t) { const f = $('#feedback'); f.textContent = t; f.style.disp
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false;
 function setVoiceBtn() { const b = $('#btnVoice'); b.classList.toggle('on', listening); b.textContent = listening ? '🛑 Ouvindo... toque para parar' : '🎙️ Toque e fale'; }
-function toggleVoice() {
+async function nativeListen() {
+  const sr = plug('SpeechRecognition');
+  if (!sr) { speak('O comando de voz não está disponível. Use os botões.'); return null; }
+  try {
+    const av = await sr.available(); if (!av.available) { speak('Este celular não tem reconhecimento de voz. Use os botões grandes.'); return null; }
+    const pm = await sr.requestPermissions(); if (pm.speechRecognition !== 'granted') { speak('Preciso que você permita o uso do microfone.'); return null; }
+    const tts = plug('TextToSpeech'); if (tts) await tts.stop().catch(() => {});
+    listening = true; setVoiceBtn(); feedback('🎙️ Estou ouvindo...');
+    const r = await sr.start({ language: 'pt-BR', maxResults: 3, prompt: 'Fale agora', partialResults: false, popup: true });
+    return (r && r.matches) || [];
+  } catch (e) { speak('Não consegui ouvir. Toque de novo e fale perto do celular.'); return null; }
+  finally { listening = false; setVoiceBtn(); }
+}
+async function toggleVoice() {
+  if (NATIVE) { const m = await nativeListen(); if (m && m.length) handleVoice(m); else if (m) speak('Não ouvi nada. Toque de novo e fale perto do celular.'); return; }
   if (!SR) { speak('Este celular não aceita comando de voz neste aplicativo. Use os botões grandes.'); return; }
   if (listening) { try { rec.stop(); } catch (e) {} return; }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -787,6 +1007,7 @@ function parseCommand(raw) {
     if (s >= 60 && s <= 260 && d >= 30 && d <= 160 && s > d) return { kind: 'bp', sis: s, dia: d, pulso };
     return { kind: 'askNumber', what: 'pressão' };
   }
+  if (/(cadastr|anot|adicion|registr|inclu|nov)\w*\s+(1\s+|o\s+|um\s+)?(novo\s+)?(remedio|medicamento)/.test(t) || /(remedio|medicamento)\s+novo/.test(t)) return { kind: 'addMed' };
   if (/\b(tomei|tomado|tomada|ja tomei)\b/.test(t)) return { kind: 'taken', t };
   if (/(medidas|medicoes|como esta minha pressao|como esta a pressao|como estou|minha glicose|resumo)/.test(t)) return { kind: 'vitals' };
   if (/(consulta|exame|medico|medica|doutor|doutora|retorno)/.test(t)) return { kind: 'appt', onlyExam: /exame/.test(t) && !/consulta/.test(t) };
@@ -801,6 +1022,7 @@ function handleVoice(alts) {
   if (cmd.kind === 'gluc') addVital({ type: 'glicose', val: cmd.val, context: cmd.context }, 'Voz');
   else if (cmd.kind === 'bp') addVital({ type: 'pressao', sis: cmd.sis, dia: cmd.dia, pulso: cmd.pulso }, 'Voz');
   else if (cmd.kind === 'askNumber') speak(`Não entendi o valor da ${cmd.what}. Fale de novo, devagar, por exemplo: ${cmd.what === 'glicose' ? 'glicose deu 95' : 'pressão 12 por 8'}.`);
+  else if (cmd.kind === 'addMed') voiceAddMed();
   else if (cmd.kind === 'taken') voiceTaken(cmd.t);
   else if (cmd.kind === 'vitals') speakVitals();
   else if (cmd.kind === 'appt') speakNextAppt(cmd.onlyExam);
@@ -846,7 +1068,7 @@ function speakNextAppt(onlyExam) {
   speak(`Seu próximo compromisso é ${a.type}: ${a.title}. ${whenLabel(d)}, ${longDate(d)}, às ${sayTime(hm(d))}. ${a.location ? 'Local: ' + a.location + '.' : ''} ${a.prep ? 'Preparo: ' + a.prep : ''}`);
 }
 function speakHelp() {
-  speak('Toque no botão grande Toque e fale e diga: Já tomei. Minha pressão deu 12 por 8. Glicose deu 95 em jejum. Quais remédios faltam. Ou: quando é minha consulta. Você também pode usar os botões verdes.');
+  speak('Toque no botão grande Toque e fale e diga: Já tomei. Minha pressão deu 12 por 8. Glicose deu 95 em jejum. Quais remédios faltam. Quando é minha consulta. Ou: cadastrar remédio novo. Você também pode usar os botões verdes.');
 }
 
 /* ---------- medições ---------- */
@@ -867,10 +1089,14 @@ function addVital(v, origin) {
 
 /* ---------- avisar família ---------- */
 let shareText = '';
-function autoNotify(text, level, kind) {
-  const mode = cfg().notify;
+function autoNotify(text, level, kind = 'manual') {
+  const c = cfg(), f = c.fam || {};
+  if (c.role === 'acompanhante') return; // só o celular da paciente avisa sozinho (evita mensagem repetida)
   if (level === 'urgente') return notifyFamily(text, level, kind);
-  if (mode === 'manual' || (mode === 'alertas' && level === 'normal')) return;
+  const ok = kind === 'dose' ? f.taken : kind === 'vital' ? (f.vitals === 'todas' || (f.vitals === 'alertas' && level !== 'normal')) :
+    kind === 'missed' ? f.missed : kind === 'appt' ? f.appts : kind === 'buy' ? f.buys : true;
+  if (!ok) return;
+  if (!tgReady() && !(c.sendMode === 'automatico' && sheetReady()) && kind !== 'vital') return; // sem envio automático: não interrompe com janelas
   notifyFamily(text, level, kind);
 }
 /* Com a planilha ligada, os ALERTAS de medidas e de remédio esquecido saem da própria planilha
@@ -905,7 +1131,8 @@ function buildReport() {
   const sl = daySlots(), bp = state.vitals.find(v => v.type === 'pressao'), g = state.vitals.find(v => v.type === 'glicose');
   const ico = { tomado: '✅', atrasado: '❌', agora: '⏳', depois: '🕒', pendente: '🕒' };
   const lines = [`📋 *Boletim de saúde — ${fmtD(dateKey())}*`, `👤 ${cfg().patientName}`, ''];
-  lines.push(`💊 *Remédios:* ${sl.filter(s => s.st === 'tomado').length} de ${sl.length} tomados`);
+  const ad7 = typeof adherence === 'function' ? adherence(7) : null;
+  lines.push(`💊 *Remédios hoje:* ${sl.filter(s => s.st === 'tomado').length} de ${sl.length} tomados${ad7 != null ? ` • últimos 7 dias: ${ad7}%` : ''}`);
   for (const s of sl) lines.push(`${ico[s.st]} ${s.time} ${s.med.name} ${s.med.dose}${s.st === 'tomado' ? ` (às ${hm(new Date(s.rec.takenAt))})` : s.st === 'atrasado' ? ' — NÃO CONFIRMADO' : ''}`);
   lines.push('');
   lines.push(bp ? `❤️ *Pressão:* ${bp.sis}x${bp.dia}${bp.pulso ? ` • pulso ${bp.pulso}` : ''} — ${bp.label} (${fmtDT(bp.at)})` : '❤️ *Pressão:* sem medição');
@@ -915,6 +1142,29 @@ function buildReport() {
   const nx = upcomingAppts()[0];
   if (nx) { const d = parseLocal(nx.date); lines.push(''); lines.push(`📅 *Próximo:* ${nx.type} — ${nx.title}, ${fmtDT(d)}${nx.location ? ' • ' + nx.location : ''}${nx.prep ? `\n⚠️ Preparo: ${nx.prep}` : ''}`); }
   return lines.join('\n');
+}
+
+/* ---------- conferências automáticas (rodam com o app aberto ou ao abrir) ---------- */
+function checkMissed() {
+  if (cfg().role === 'acompanhante') return;
+  state.missedSent = state.missedSent || {};
+  const late = daySlots().filter(s => s.st === 'atrasado' && !state.missedSent[s.id]);
+  if (!late.length) return;
+  late.forEach(s => state.missedSent[s.id] = dateKey());
+  for (const k of Object.keys(state.missedSent)) if (state.missedSent[k] < dateKey(new Date(Date.now() - 3 * 864e5))) delete state.missedSent[k];
+  save();
+  autoNotify(`❌ *Remédio sem confirmação*\n👤 ${cfg().patientName}\n${late.map(s => `💊 ${s.med.name} ${s.med.dose} — das ${s.time}`).join('\n')}\n⏰ Conferido às ${hm()}. Vale ligar para lembrar.`, 'alerta', 'missed');
+}
+function checkAutoReport() {
+  const f = cfg().fam || {};
+  if (cfg().role === 'acompanhante' || !tgReady() || f.report === 'off' || !navigator.onLine) return;
+  const now = new Date(), [h, mi] = String(f.reportTime || '20:00').split(':').map(Number), due = new Date(); due.setHours(h, mi || 0, 0, 0);
+  if (now < due) return;
+  const last = state.lastReport ? new Date(state.lastReport) : null;
+  if (f.report === 'diario' && last && dateKey(last) === dateKey()) return;
+  if (f.report === 'semanal' && (now.getDay() !== Number(f.reportDay || 0) || (last && now - last < 6 * 864e5))) return;
+  state.lastReport = now.toISOString(); save();
+  tgSend(buildReport(), 'normal', 'boletim');
 }
 
 /* ---------- planilha (Apps Script) ---------- */
@@ -981,14 +1231,105 @@ function checkReminders() {
     && !announced.has(s.id) && !(snoozed[s.id] > Date.now()));
   if (!due.length) return;
   due.forEach(s => announced.add(s.id)); sessionStorage.setItem('am_announced', JSON.stringify([...announced]));
+  showAlarm(due);
+  if (!NATIVE && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+    const body = due.map(s => `${s.med.name} ${s.med.dose}`).join(', ');
+    navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification('💊 Hora do remédio', { body, tag: 'dose', requireInteraction: true, icon: 'icons/icon-192.png' }) : new Notification('💊 Hora do remédio', { body }));
+  }
+}
+function showAlarm(due) {
   alarmIds = due.map(s => s.id);
   $('#alBody').innerHTML = due.map(s => `<div class="card" style="margin-bottom:8px"><div class="med-name">💊 ${esc(s.med.name)} ${esc(s.med.dose)}</div><div class="muted">${esc(s.med.instr)}</div></div>`).join('');
   openModal('mAlarm'); alarmSpeak();
   try { if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) {}
-  if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
-    const body = due.map(s => `${s.med.name} ${s.med.dose}`).join(', ');
-    navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification('💊 Hora do remédio', { body, tag: 'dose', requireInteraction: true, icon: 'icons/icon-192.png' }) : new Notification('💊 Hora do remédio', { body }));
-  }
+}
+
+/* ---------- alarmes nativos (tocam com a tela bloqueada e o app fechado) ---------- */
+let schedTimer = null;
+function scheduleSoon() { if (!NATIVE) return; clearTimeout(schedTimer); schedTimer = setTimeout(nativeSchedule, 1500); }
+const NOTIF = { smallIcon: 'ic_stat_icon', iconColor: '#0f766e' };
+async function nativeSchedule() {
+  const ln = plug('LocalNotifications'); if (!ln) return;
+  try {
+    if ((await ln.checkPermissions()).display !== 'granted') return;
+    const n = cfg().notif || {}, pend = await ln.getPending();
+    const mine = pend.notifications.filter(x => x.id >= 1000); // ids < 1000 = "lembrar em 10 min" e teste
+    if (mine.length) await ln.cancel({ notifications: mine.map(x => ({ id: x.id })) });
+    const list = [], now = Date.now(); let id = 1000;
+    const at = (dk, t) => parseLocal(`${dk}T${t}`);
+    for (let i = 0; i < 10; i++) {
+      const d = new Date(); d.setDate(d.getDate() + i); const dk = dateKey(d), groups = {}, all = daySlots(dk);
+      for (const sl of all) if (sl.st !== 'tomado') (groups[sl.time] = groups[sl.time] || []).push(sl);
+      if (n.dose) for (const [t, sl] of Object.entries(groups)) {
+        const when = at(dk, t), names = sl.map(x => `${x.med.name} ${x.med.dose}`).join(', ');
+        const extra = { ids: sl.map(x => x.id), date: dk, time: t };
+        const longTxt = sl.map(x => `${formOf(x.med)[3]} ${x.med.name} ${x.med.dose}: ${num(x.med.perDose) || 1} ${unitOf(x.med)} — ${x.med.route || formOf(x.med)[4]}${x.med.purpose ? ' (' + x.med.purpose + ')' : ''}`).join('\n');
+        if (when.getTime() > now) list.push({ id: id++, title: `💊 Hora do remédio (${t})`, body: names, largeBody: longTxt, schedule: { at: when, allowWhileIdle: true }, channelId: 'remedios', actionTypeId: 'DOSE', extra, ...NOTIF });
+        if (n.followUp) { const w2 = new Date(when.getTime() + n.followUp * 60000); if (w2.getTime() > now) list.push({ id: id++, title: '⏰ Remédio ainda não confirmado', body: `${names} (das ${t})`, largeBody: longTxt, schedule: { at: w2, allowWhileIdle: true }, channelId: 'remedios', actionTypeId: 'DOSE', extra, ...NOTIF }); }
+      }
+      if (n.daily) {
+        const w = at(dk, n.dailyTime || '07:30'), aps = upcomingAppts().filter(a => dateKey(parseLocal(a.date)) === dk);
+        if (w.getTime() > now && (all.length || aps.length)) list.push({ id: id++, title: `☀️ Hoje, ${WDL[d.getDay()]}`,
+          body: `${all.length} dose(s) de remédio${aps.length ? ` • ${aps.length} compromisso(s)` : ''}`,
+          largeBody: [...Object.entries(all.reduce((g, x) => ((g[x.time] = g[x.time] || []).push(x.med.name), g), {})).map(([t, ns]) => `⏰ ${t} — ${ns.join(', ')}`), ...aps.map(a => `📅 ${hm(parseLocal(a.date))} — ${a.type}: ${a.title}`)].join('\n'),
+          schedule: { at: w, allowWhileIdle: true }, channelId: 'consultas', ...NOTIF });
+      }
+      if (n.lowStock && i < 3) {
+        const low = lowStockMeds(), w = at(dk, '10:00');
+        if (low.length && w.getTime() > now) list.push({ id: id++, title: '🛒 Remédio acabando', body: low.map(m => `${m.name} (${daysLeft(m)} dia(s))`).join(', '), schedule: { at: w, allowWhileIdle: true }, channelId: 'consultas', ...NOTIF });
+      }
+    }
+    for (const a of upcomingAppts()) {
+      const d = parseLocal(a.date), eve = new Date(d); eve.setDate(eve.getDate() - 1); const [eh, em] = String(n.apptEveTime || '18:00').split(':').map(Number); eve.setHours(eh, em || 0, 0, 0);
+      const marks = []; if (n.apptEve) marks.push([eve, 'Amanhã']); if (n.apptBefore) marks.push([new Date(d.getTime() - n.apptBefore * 3600e3), `Daqui a ${n.apptBefore} hora(s)`]);
+      for (const [w, txt] of marks)
+        if (w.getTime() > now) list.push({ id: id++, title: `${a.pickup ? '🏥' : '📅'} ${txt}: ${a.type}`, body: `${a.title} às ${hm(d)}`, largeBody: `${a.title}\n🕐 ${fmtDT(d)}${a.location ? '\n📍 ' + a.location : ''}${a.prep ? '\n⚠️ ' + a.prep : ''}`, schedule: { at: w, allowWhileIdle: true }, channelId: 'consultas', ...NOTIF });
+    }
+    if (list.length) await ln.schedule({ notifications: list.slice(0, 450) });
+  } catch (e) { console.warn('Falha ao agendar alarmes', e); }
+}
+async function nativeInit() {
+  if (!NATIVE) return;
+  const ln = plug('LocalNotifications'), app = plug('App');
+  try {
+    await ln.createChannel({ id: 'remedios', name: 'Hora do remédio', description: 'Alarmes dos remédios', importance: 5, visibility: 1, vibration: true, lights: true, lightColor: '#0f766e' });
+    await ln.createChannel({ id: 'consultas', name: 'Consultas e exames', description: 'Lembretes de consultas e exames', importance: 4, visibility: 1, vibration: true });
+    await ln.registerActionTypes({ types: [{ id: 'DOSE', actions: [{ id: 'tomei', title: '✅ Já tomei' }, { id: 'adiar', title: '⏰ Daqui 10 min' }] }] });
+    ln.addListener('localNotificationActionPerformed', async ({ actionId, notification }) => {
+      const ex = notification.extra || {}, ids = ex.ids || [];
+      if (actionId === 'tomei') { if (ex.date === dateKey()) markTaken(ids, 'Notificação'); else toast('Esse lembrete era de outro dia.'); return; }
+      if (actionId === 'adiar') {
+        await ln.schedule({ notifications: [{ id: 900 + Math.floor(Math.random() * 99), title: '💊 Lembrete: hora do remédio', body: notification.body, largeBody: notification.largeBody, schedule: { at: new Date(Date.now() + 10 * 60000), allowWhileIdle: true }, channelId: 'remedios', actionTypeId: 'DOSE', extra: ex, ...NOTIF }] });
+        toast('⏰ Lembro de novo em 10 minutos'); return;
+      }
+      if (ex.date === dateKey()) { const pend = daySlots().filter(x => ids.includes(x.id) && x.st !== 'tomado'); if (pend.length) showAlarm(pend); }
+    });
+  } catch (e) { console.warn('Notificações', e); }
+  if (app) app.addListener('backButton', () => {
+    const open = [...document.querySelectorAll('.modal.open')].pop();
+    if (open) { if (open.id === 'mTg') clearInterval(TG.poll); open.classList.remove('open'); return; }
+    if ($('#wizard').classList.contains('open')) { if (WZ.step > 0) { WZ.step--; renderWizard(); } return; }
+    if (currentTab !== 'hoje') { switchTab('hoje'); return; }
+    app.minimizeApp();
+  });
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href]'); if (!a) return; const h = a.getAttribute('href');
+    if (/^(tel|mailto):/.test(h) || (/^https?:/.test(h) && a.target === '_blank')) { e.preventDefault(); openExternal(h); }
+  }, true);
+  scheduleSoon();
+}
+async function nativeAskPermissions() {
+  const ln = plug('LocalNotifications');
+  const p = await ln.requestPermissions();
+  if (p.display !== 'granted') { toast('Sem essa permissão o alarme não toca. Ative em Configurações → Apps → Agenda Médica → Notificações.'); return false; }
+  try { const ex = await ln.checkExactNotificationSetting(); if (ex.exact_alarm !== 'granted') await ln.changeExactNotificationSetting(); } catch (e) {}
+  scheduleSoon(); toast('🔔 Alarmes ativados'); return true;
+}
+async function nativeTestAlarm() {
+  const ln = plug('LocalNotifications'); if (!ln) return;
+  if ((await ln.checkPermissions()).display !== 'granted' && !(await nativeAskPermissions())) return;
+  await ln.schedule({ notifications: [{ id: 999, title: '💊 Teste do alarme', body: 'Se você está vendo isto com a tela bloqueada, o alarme funciona! ✅', schedule: { at: new Date(Date.now() + 30000), allowWhileIdle: true }, channelId: 'remedios', actionTypeId: 'DOSE', extra: {}, ...NOTIF }] });
+  speak('Pronto. Agora bloqueie a tela e espere 30 segundos. O alarme de teste vai tocar.');
 }
 function alarmSpeak() {
   const sl = daySlots().filter(s => alarmIds.includes(s.id));
@@ -1025,7 +1366,7 @@ function medAlarm(id) {
     if (!navigator.onLine) { toast('Precisa de internet para criar o alarme na Google Agenda.'); return; }
     const t = (m.times || [])[0]; if (!t) return;
     if ((m.times || []).length > 1) toast(`Vou abrir um horário por vez. Depois repita para os outros: ${m.times.slice(1).join(', ')}`);
-    window.open(gcalUrl(title, parseLocal(`${dateKey()}T${t}`), 15, desc, '', 'FREQ=DAILY'), '_blank', 'noopener');
+    openExternal(gcalUrl(title, parseLocal(`${dateKey()}T${t}`), 15, desc, '', 'FREQ=DAILY'));
   } else {
     const ev = (m.times || []).map(t => ({ uid: `${m.id}-${t.replace(':', '')}`, start: parseLocal(`${dateKey()}T${t}`), title, desc, rrule: 'FREQ=DAILY', alarms: ['PT0M'] }));
     downloadOrShare(new Blob([icsFile(ev)], { type: 'text/calendar' }), `alarme-${norm(m.name).replace(/\W+/g, '-')}.ics`);
@@ -1034,12 +1375,20 @@ function medAlarm(id) {
 function apptAlarm(id) {
   const a = state.appts.find(x => x.id === id); if (!a) return; const d = parseLocal(a.date);
   const title = `📅 ${a.type}: ${a.title}`, desc = `${a.prep ? 'Preparo: ' + a.prep + '\n' : ''}${a.doctor || ''}\n${cfg().patientName}`;
-  if (isAndroid) window.open(gcalUrl(title, d, 60, desc, a.location), '_blank', 'noopener');
+  if (isAndroid) openExternal(gcalUrl(title, d, 60, desc, a.location));
   else downloadOrShare(new Blob([icsFile([{ uid: a.id, start: d, dur: 'PT1H', title, desc, loc: a.location, alarms: ['P1D', 'PT2H'] }])], { type: 'text/calendar' }), `consulta-${dateKey(d)}.ics`);
 }
 
 /* ---------- arquivos ---------- */
 async function downloadOrShare(blob, name) {
+  if (NATIVE) {
+    try {
+      const fsys = plug('Filesystem'), sh = plug('Share');
+      const w = await fsys.writeFile({ path: name, data: await blobToBase64(blob), directory: 'CACHE' });
+      await sh.share({ title: name, files: [w.uri], dialogTitle: 'Salvar ou enviar o arquivo' });
+    } catch (e) { if (!/cancel/i.test(e.message || '')) toast('Não consegui abrir o compartilhamento: ' + (e.message || e)); }
+    return;
+  }
   try {
     const file = new File([blob], name, { type: blob.type });
     if (navigator.canShare && navigator.canShare({ files: [file] }) && /android|iphone|ipad/i.test(navigator.userAgent)) { await navigator.share({ files: [file], title: name }); return; }
@@ -1148,6 +1497,10 @@ function doseHistory(days) {
 }
 function adherence(days) { const h = doseHistory(days).filter(x => x.sit !== 'Aguardando'); return h.length ? Math.round(h.filter(x => x.sit.startsWith('Tomado')).length / h.length * 100) : null; }
 function buildWorkbook() {
+  const buys = liveMeds().flatMap(m => (m.purchases || []).filter(b => !b.deleted).map(b => ({ m, b }))).sort((x, y) => (y.b.at || '').localeCompare(x.b.at || ''));
+  const compras = [['Data', 'Remédio', 'Dose', 'Caixas', 'Por caixa', 'Quantidade', 'Valor pago (R$)', 'Valor por unidade (R$)', 'Onde', 'Tipo'],
+    ...buys.map(({ m, b }) => [fmtD(dateKey(new Date(b.at))), m.name, m.dose, num(b.boxes) || 1, num(b.perBox) || '', num(b.qty) || 0, Math.round((num(b.price) || 0) * 100) / 100, b.qty && b.price ? Math.round(b.price / b.qty * 100) / 100 : '', b.store || '', b.origin || 'Compra'])];
+  const mes = dateKey().slice(0, 7), gastoMes = buys.filter(x => (x.b.at || '').slice(0, 7) === mes).reduce((t, x) => t + (num(x.b.price) || 0), 0);
   const now = new Date(), d7 = Date.now() - 7 * 864e5, d30 = Date.now() - 30 * 864e5;
   const bp = state.vitals.filter(v => v.type === 'pressao'), gl = state.vitals.filter(v => v.type === 'glicose');
   const bp7 = bp.filter(v => new Date(v.at) >= d7), gj7 = gl.filter(v => new Date(v.at) >= d7 && v.context === 'Em jejum');
@@ -1162,6 +1515,7 @@ function buildWorkbook() {
     ['❌ Doses não confirmadas (7 dias)', doseHistory(7).filter(x => x.sit === 'Não confirmado').length],
     ['🛒 Remédios acabando', lowStockMeds().map(m => `${m.name} (${daysLeft(m)} dias)`).join(', ') || 'Nenhum'],
     ['📝 Receitas vencidas', activeMeds().filter(recipeExpired).map(m => m.name).join(', ') || 'Nenhuma'],
+    ['💰 Gasto com remédios neste mês', money(gastoMes)],
     ['', ''],
     ['❤️ Última pressão', bp[0] ? `${bp[0].sis} x ${bp[0].dia} (${bp[0].label}) — ${fmtDT(bp[0].at)}` : '-'],
     ['❤️ Média da pressão (7 dias)', bp7.length ? `${avg(bp7, 'sis')} x ${avg(bp7, 'dia')} (${bp7.length} medições)` : '-'],
@@ -1171,8 +1525,9 @@ function buildWorkbook() {
     ['', ''],
     ['📅 Próximo compromisso', nx ? `${fmtDT(parseLocal(nx.date))} — ${nx.type}: ${nx.title}${nx.location ? ' • ' + nx.location : ''}${nx.prep ? ' • Preparo: ' + nx.prep : ''}` : 'Nenhum']
   ];
-  const meds = [['Remédio', 'Dose', 'Horários', 'Como tomar', 'Comprimidos por vez', 'Estoque atual', 'Dura mais (dias)', 'Especialidade', 'Médico', 'CRM', 'Receita vale até', 'Situação'],
-    ...liveMeds().map(m => [m.name, m.dose, (m.times || []).join(', '), m.instr, num(m.perDose) || 1, stockNow(m) ?? '', daysLeft(m) ?? '', m.specialty, m.doctor, m.crm, m.recipeValid ? fmtD(m.recipeValid) : '', m.active === false ? 'Suspenso' : 'Em uso'])];
+  const meds = [['Remédio', 'Genérico / fórmula', 'Laboratório', 'Dose', 'Tipo', 'Para que serve', 'Horários', 'Dias', 'Quantidade por vez', 'Modo de usar', 'Com a comida', 'Observações', 'Em casa', 'Dura mais (dias)', 'Retirada grátis', 'Próxima retirada', 'Especialidade', 'Médico', 'CRM', 'Receita vale até', 'Situação'],
+    ...liveMeds().map(m => [m.name, m.generic || '', m.lab || '', m.dose, formOf(m)[1], m.purpose || '', (m.times || []).join(', '), freqLabel(m), `${num(m.perDose) || 1} ${unitOf(m)}`, m.route || formOf(m)[4], m.withFood || '', m.instr, stockNow(m) ?? '', daysLeft(m) ?? '',
+      m.pickup ? m.pickup.program : '', m.pickup && m.pickup.next ? fmtDT(parseLocal(m.pickup.next)) : '', m.specialty, m.doctor, m.crm, m.recipeValid ? fmtD(m.recipeValid) : '', m.active === false ? 'Suspenso' : 'Em uso'])];
   const doses = [['Data', 'Horário', 'Remédio', 'Dose', 'Situação', 'Confirmado às', 'Como confirmou'], ...doseHistory(60).map(x => [fmtD(x.date), x.time, x.med, x.dose, x.sit, x.at, x.origin])];
   const vit = [['Data', 'Hora', 'Tipo', 'Pressão máxima', 'Pressão mínima', 'Pulso', 'Glicose (mg/dL)', 'Momento', 'Avaliação'],
     ...state.vitals.map(v => { const d = new Date(v.at); return [fmtD(dateKey(d)), hm(d), v.type === 'pressao' ? 'Pressão' : 'Glicose', v.sis ?? '', v.dia ?? '', v.pulso ?? '', v.val ?? '', v.context ?? '', v.label]; })];
@@ -1180,7 +1535,8 @@ function buildWorkbook() {
     ...state.appts.filter(a => !a.deleted).sort((a, b) => parseLocal(b.date) - parseLocal(a.date)).map(a => { const d = parseLocal(a.date); return [fmtD(dateKey(d)), hm(d), a.type, a.title, a.specialty, a.doctor, a.location, a.prep, a.status || 'Agendada']; })];
   return buildXlsx([
     { name: 'Resumo', rows: resumo, widths: [40, 80], title: true },
-    { name: 'Remédios', rows: meds, widths: [24, 10, 14, 36, 12, 12, 12, 16, 22, 14, 14, 10], alert: r => r[6] !== '' && r[6] <= 7 },
+    { name: 'Remédios', rows: meds, widths: [22, 22, 14, 12, 18, 22, 14, 18, 14, 24, 18, 30, 10, 12, 16, 16, 16, 22, 14, 14, 10], alert: r => r[13] !== '' && r[13] <= ((cfg().notif || {}).lowDays || 7) },
+    { name: 'Compras', rows: compras, widths: [12, 24, 10, 8, 10, 12, 14, 16, 22, 22] },
     { name: 'Doses', rows: doses, widths: [12, 9, 24, 10, 18, 13, 14], alert: r => r[4] === 'Não confirmado' },
     { name: 'Medições', rows: vit, widths: [12, 8, 10, 14, 14, 8, 14, 16, 26], alert: r => r[8] && r[8] !== 'Normal' },
     { name: 'Consultas', rows: ap, widths: [12, 8, 18, 32, 16, 22, 32, 32, 12] }
@@ -1240,37 +1596,7 @@ ${ins.map((l, i) => `<text x="60" y="${250 + i * 30}" font-size="22" fill="#3341
 }
 
 /* ---------- visualizador ---------- */
-let viewer = { docId: null, medId: null, zoom: 1, marking: false };
-async function openViewer({ docId, medId }) {
-  viewer = { docId: docId || null, medId: medId || null, zoom: 1, marking: false };
-  const doc = docId ? state.docs.find(d => d.id === docId) : null;
-  const med = state.meds.find(m => m.id === (medId || (doc && doc.medId)));
-  let src, box;
-  if (doc) { src = await IDB.get(doc.imageId).catch(() => null); box = doc.box; }
-  if (!src && med) { const g = recipeSVG(med); src = g.src; box = g.box; viewer.generated = true; } else viewer.generated = false;
-  $('#vwT').textContent = doc ? `${doc.kind}: ${doc.title}` : `Receita: ${med.name} ${med.dose}`;
-  $('#vwSub').textContent = [doc ? doc.specialty : med.specialty, doc ? doc.doctor : med.doctor, doc && doc.date ? fmtD(doc.date) : ''].filter(Boolean).join(' • ');
-  $('#vwImg').src = src || '';
-  $('#vwPaper').style.width = '100%';
-  setBox(box);
-  $('#vwMark').style.display = viewer.generated ? 'none' : '';
-  $('#vwDel').style.display = doc ? '' : 'none';
-  $('#vwHint').textContent = viewer.generated ? 'Esta é uma cópia gerada pelo app. Para guardar a foto da receita original, edite o remédio.' : 'Dica: use 🖍️ para marcar onde está a posologia.';
-  openModal('mView');
-}
-function setBox(b) { const h = $('#vwHl'); if (!b) { h.style.display = 'none'; return; } Object.assign(h.style, { display: 'block', top: b.top + '%', left: b.left + '%', width: b.width + '%', height: b.height + '%' }); }
-(function markingSetup() {
-  const paper = $('#vwPaper'); let start = null;
-  const pt = e => { const r = paper.getBoundingClientRect(); return { x: Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100)), y: Math.max(0, Math.min(100, (e.clientY - r.top) / r.height * 100)) }; };
-  paper.addEventListener('pointerdown', e => { if (!viewer.marking) return; e.preventDefault(); start = pt(e); paper.setPointerCapture(e.pointerId); });
-  paper.addEventListener('pointermove', e => { if (!start) return; const p = pt(e); setBox({ left: Math.min(start.x, p.x), top: Math.min(start.y, p.y), width: Math.abs(p.x - start.x), height: Math.abs(p.y - start.y) }); });
-  paper.addEventListener('pointerup', e => {
-    if (!start) return; const p = pt(e); const b = { left: Math.min(start.x, p.x), top: Math.min(start.y, p.y), width: Math.abs(p.x - start.x), height: Math.abs(p.y - start.y) }; start = null;
-    if (b.width < 3 || b.height < 2) return;
-    const doc = state.docs.find(d => d.id === viewer.docId); if (doc) { doc.box = b; save(); }
-    viewer.marking = false; $('#vwPort').classList.remove('marking'); $('#vwMark').textContent = '🖍️ Marcar posologia'; toast('✅ Destaque salvo');
-  });
-})();
+/* (visualizador de documentos: js/docs.js) */
 
 /* ---------- renderização ---------- */
 let currentTab = 'hoje';
@@ -1307,7 +1633,7 @@ function renderBanners() {
 }
 function renderToday() {
   const sl = daySlots();
-  if (!sl.length) { $('#dosesBox').innerHTML = `<div class="card muted">Nenhum remédio cadastrado. Toque em “➕ Remédio”.</div>`; }
+  if (!sl.length) { $('#dosesBox').innerHTML = activeMeds().length ? `<div class="card muted">Nenhum remédio para hoje. 🎉</div>` : `<div class="card muted">Nenhum remédio cadastrado. Toque em “➕ Remédio”, em “🎙️ Falar” ou em “📷 Receita”.</div>`; }
   else {
     const groups = {}; for (const s of sl) (groups[s.time] = groups[s.time] || []).push(s);
     const lbl = { tomado: '<span class="tag tag-ok">✅ Tomado</span>', atrasado: '<span class="tag tag-bad">❌ Atrasado</span>', agora: '<span class="tag tag-warn">⏳ Está na hora</span>', depois: '<span class="tag">🕒 Mais tarde</span>', pendente: '<span class="tag">🕒 Pendente</span>' };
@@ -1316,15 +1642,22 @@ function renderToday() {
       return `<div class="slot-h"><span class="t">⏰ ${t}</span>${pend.length > 1 ? `<button class="btn btn-ok btn-sm" data-act="takeSlot" data-id="${t}">✅ Tomei todos das ${t}</button>` : ''}</div>` +
         list.map(s => {
           const m = s.med, dl = daysLeft(m);
+          const fo = formOf(m), st = stockNow(m), low = dl != null && dl <= ((cfg().notif || {}).lowDays || 7);
+          const how = [`${num(m.perDose) || 1} ${fo[2]}`, m.route || fo[4], m.withFood && m.withFood !== 'Tanto faz' ? m.withFood.toLowerCase() : ''].filter(Boolean).join(' • ');
           return `<article class="card med st-${s.st}">
-            <div>${lbl[s.st]}${m.specialty ? `<span class="tag">${esc(m.specialty)}</span>` : ''}${dl != null && dl <= 7 ? `<span class="tag tag-warn">🛒 ${dl} dias</span>` : ''}</div>
-            <div class="med-name">${esc(m.name)} <span style="font-weight:700">${esc(m.dose)}</span></div>
-            <div class="muted">${esc(m.instr)}</div>
+            <div>${lbl[s.st]}${m.specialty ? `<span class="tag">${esc(m.specialty)}</span>` : ''}${low ? `<span class="tag tag-warn">🛒 acaba em ${dl} dia(s)</span>` : ''}${(m.freq || {}).type && m.freq.type !== 'todos' ? `<span class="tag">📆 ${esc(freqLabel(m))}</span>` : ''}</div>
+            <div class="med-name">${fo[3]} ${esc(m.name)} <span style="font-weight:700">${esc(m.dose)}</span></div>
+            ${m.generic && norm(m.generic) !== norm(m.name) ? `<div class="small muted">Genérico: ${esc(m.generic)}${m.lab ? ' • ' + esc(m.lab) : ''}</div>` : ''}
+            ${m.purpose ? `<div style="font-weight:700">🎯 Para: ${esc(m.purpose)}</div>` : ''}
+            <div>👉 ${esc(how)}</div>
+            ${m.instr ? `<div class="muted">${esc(m.instr)}</div>` : ''}
+            ${st != null ? `<div class="small ${low ? 'lv-alerta' : 'muted'}">📦 Em casa: ${st} ${esc(fo[2])}${dl != null ? ` (dá para ${dl} dia(s))` : ''}</div>` : ''}
             ${s.st === 'tomado' ? `<div class="small muted" style="margin-top:4px">Confirmado às ${hm(new Date(s.rec.takenAt))}</div>` : ''}
             <div class="acts">
               ${s.st === 'tomado' ? `<button class="btn btn-2 btn-sm" data-act="undo" data-id="${s.id}">↺ Desfazer</button>` : `<button class="btn btn-ok" data-act="take" data-id="${s.id}">✅ JÁ TOMEI</button>`}
               <button class="btn btn-2 btn-sm" data-act="viewMed" data-id="${m.id}">📄 Receita</button>
-              <button class="btn btn-2 btn-sm" data-act="medAlarm" data-id="${m.id}">⏰ Alarme</button>
+              <button class="btn btn-2 btn-sm" data-act="newBuy" data-id="${m.id}">🛒 Compra</button>
+              ${NATIVE ? '' : `<button class="btn btn-2 btn-sm" data-act="medAlarm" data-id="${m.id}">⏰ Alarme</button>`}
               <button class="btn btn-2 btn-sm" data-act="editMed" data-id="${m.id}" aria-label="Editar ${esc(m.name)}">✏️</button>
             </div></article>`;
         }).join('');
@@ -1342,9 +1675,10 @@ function apptCard(a, past) {
     ${a.location ? `<div>📍 ${esc(a.location)}</div>` : ''}${a.doctor ? `<div class="small muted">👨‍⚕️ ${esc(a.doctor)}</div>` : ''}
     ${a.prep && !past ? `<div class="prep">⚠️ Preparo: ${esc(a.prep)}</div>` : ''}
     <div class="acts">
-      ${past ? '' : `<button class="btn btn-2 btn-sm" data-act="speakAppt" data-id="${a.id}">🔊 Ouvir</button><button class="btn btn-2 btn-sm" data-act="apptAlarm" data-id="${a.id}">⏰ Lembrete</button>`}
+      ${!past && a.pickup ? `<button class="btn btn-ok btn-sm" data-act="pickupDone" data-id="${a.id}">✅ Retirei</button>` : ''}
+      ${past ? '' : `<button class="btn btn-2 btn-sm" data-act="speakAppt" data-id="${a.id}">🔊 Ouvir</button>${NATIVE ? '' : `<button class="btn btn-2 btn-sm" data-act="apptAlarm" data-id="${a.id}">⏰ Lembrete</button>`}`}
       ${a.location && !past ? `<a class="btn btn-2 btn-sm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.location)}" target="_blank" rel="noopener">🗺️ Mapa</a>` : ''}
-      <button class="btn btn-2 btn-sm" data-act="editAppt" data-id="${a.id}" aria-label="Editar">✏️</button>
+      ${a.pickup ? `<button class="btn btn-2 btn-sm" data-act="editMed" data-id="${a.medId}" aria-label="Editar retirada">✏️</button>` : `<button class="btn btn-2 btn-sm" data-act="editAppt" data-id="${a.id}" aria-label="Editar">✏️</button>`}
     </div></article>`;
 }
 function renderAppts() {
@@ -1395,10 +1729,11 @@ function renderDocs() {
   const list = docs.filter(d => (!fs.value || d.specialty === fs.value) && (!fd.value || d.doctor === fd.value)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   $('#docsBox').innerHTML = list.length ? list.map(d => {
     const m = d.medId && state.meds.find(x => x.id === d.medId);
-    return `<article class="card"><div><span class="tag">${esc(d.kind)}</span>${d.specialty ? `<span class="tag">${esc(d.specialty)}</span>` : ''}${d._gen ? '<span class="tag">cópia digital</span>' : '<span class="tag tag-ok">📷 foto</span>'}</div>
+    const np = (d.pages || []).length, hasTxt = (d.pages || []).some(p => p.lines && p.lines.length);
+    return `<article class="card"><div><span class="tag">${esc(d.kind)}</span>${d.specialty ? `<span class="tag">${esc(d.specialty)}</span>` : ''}${d._gen ? '<span class="tag">cópia digital</span>' : `<span class="tag tag-ok">📷 ${np} pág.</span>`}${hasTxt ? '<span class="tag">🔊 texto lido</span>' : ''}</div>
       <h3 style="margin:6px 0;font-size:1.15rem">${esc(d.title)}</h3>
       ${d.doctor ? `<div class="small muted">👨‍⚕️ ${esc(d.doctor)}</div>` : ''}${d.date ? `<div class="small muted">📅 ${fmtD(d.date)}</div>` : ''}${m ? `<div class="small muted">📋 ${esc(m.instr)}</div>` : ''}
-      <div class="acts"><button class="btn btn-ok" data-act="${d._gen ? 'viewMed' : 'viewDoc'}" data-id="${d._gen ? d.medId : d.id}">👁️ Ver documento</button></div></article>`;
+      <div class="acts"><button class="btn btn-ok" data-act="${d._gen ? 'viewMed' : 'viewDoc'}" data-id="${d._gen ? d.medId : d.id}">👁️ Ver e ouvir</button>${d._gen ? '' : `<button class="btn btn-2 btn-sm" data-act="docPdfId" data-id="${d.id}">📄 PDF</button>`}</div></article>`;
   }).join('') : '<div class="card muted">Nenhum documento com esse filtro.</div>';
 }
 function renderDatalists() {
@@ -1406,6 +1741,9 @@ function renderDatalists() {
   for (const x of [...state.meds, ...state.appts, ...state.docs]) { if (x.specialty) sp.add(x.specialty); if (x.doctor) dc.add(x.doctor); }
   $('#dlSpec').innerHTML = [...sp].map(s => `<option value="${esc(s)}">`).join('');
   $('#dlDoc').innerHTML = [...dc].map(s => `<option value="${esc(s)}">`).join('');
+  const gen = new Set(state.meds.map(m => m.generic).filter(Boolean)), st = new Set(state.meds.flatMap(m => (m.purchases || []).map(b => b.store)).filter(Boolean));
+  $('#dlGeneric').innerHTML = [...gen].map(s => `<option value="${esc(s)}">`).join('');
+  $('#dlStore').innerHTML = [...st].map(s => `<option value="${esc(s)}">`).join('');
 }
 function switchTab(t) {
   currentTab = t;
@@ -1420,46 +1758,121 @@ function applyLook() {
 
 /* ---------- modais ---------- */
 let lastFocus = null;
-function openModal(id) { lastFocus = document.activeElement; const m = $('#' + id); m.classList.add('open'); setTimeout(() => (m.querySelector('input:not([type=hidden]),select,button') || m).focus?.(), 50); }
+let modalZ = 2000;
+function openModal(id) { lastFocus = document.activeElement; const m = $('#' + id); if (!m.classList.contains('open')) m.style.zIndex = ++modalZ; m.classList.add('open'); setTimeout(() => (m.querySelector('input:not([type=hidden]),select,button') || m).focus?.(), 50); }
 function closeModal(id) { const m = id ? $('#' + id) : document.querySelector('.modal.open:last-of-type'); if (m) m.classList.remove('open'); lastFocus?.focus?.(); }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => el.style.display = 'none', 3500); }
 
 function timeRow(v = '') { return `<div class="row"><input class="fc" type="time" name="time" value="${esc(v)}" required /><button type="button" class="btn btn-2 btn-sm" data-act="rmTime" aria-label="Remover horário">✕</button></div>`; }
-function openMedForm(id) {
-  const m = id ? state.meds.find(x => x.id === id) : null, f = $('#fMed');
+function fillMedSelects(formKey, routeVal) {
+  $('#medForm').innerHTML = FORMS.map(f => `<option value="${f[0]}">${f[3]} ${f[1]}</option>`).join('');
+  $('#medForm').value = formKey || 'comprimido';
+  $('#medRoute').innerHTML = ROUTES.map(r => `<option>${r}</option>`).join('');
+  $('#medRoute').value = routeVal || formOf({ form: $('#medForm').value })[4];
+  updateMedFormUi();
+}
+function updateMedFormUi() {
+  const f = $('#fMed'), fo = formOf({ form: f.elements.form.value }), unit = fo[2];
+  $('#perDoseLbl').textContent = `Quantidade por vez (${unit})`;
+  $('#stockLbl').textContent = `Quantos ${unit} tem em casa hoje`;
+  const ft = f.elements.freqType.value;
+  $('#freqWeek').style.display = ft === 'semana' ? '' : 'none'; $('#freqEvery').style.display = ft === 'intervalo' ? '' : 'none';
+  $('#pickupFields').style.display = f.elements.pickupProgram.value ? '' : 'none';
+}
+function renderBuyBox(m) {
+  const buys = (m && m.purchases || []).filter(b => !b.deleted).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  $('#buyBox').innerHTML = !m ? '' : `<div class="small" style="font-weight:800;margin-bottom:4px">🛒 Compras registradas</div>` +
+    (buys.length ? buys.slice(0, 8).map(b => `<div class="list-row small"><span>${fmtD(dateKey(new Date(b.at)))} • +${b.qty} ${esc(unitOf(m))}${b.price ? ' • ' + money(b.price) : ''}${b.store ? ' • ' + esc(b.store) : ''}${b.origin && b.origin !== 'Compra' ? ' • ' + esc(b.origin) : ''}</span><button type="button" class="btn btn-2 btn-sm" data-act="delBuy" data-id="${m.id}|${b.id}" aria-label="Apagar compra">🗑️</button></div>`).join('') : '<div class="small muted">Nenhuma compra registrada.</div>') +
+    `<button type="button" class="btn btn-2 btn-sm" data-act="newBuy" data-id="${m.id}" style="margin-top:6px">🛒 Registrar compra</button>`;
+}
+function openMedForm(id, preset) {
+  const m = id ? state.meds.find(x => x.id === id) : null, f = $('#fMed'), p = m || preset || {};
   f.reset();
   $('#mMedT').textContent = m ? '✏️ Editar remédio' : '➕ Novo remédio';
-  for (const k of ['id', 'name', 'dose', 'instr', 'specialty', 'doctor', 'crm', 'recipeValid']) f.elements[k].value = m ? (m[k] || '') : '';
-  f.elements.perDose.value = m ? (m.perDose ?? 1) : 1;
-  f.elements.stockCount.value = m && stockNow(m) != null ? stockNow(m) : '';
+  $('#medQuick').style.display = m ? 'none' : '';
+  for (const k of ['id', 'name', 'generic', 'lab', 'dose', 'purpose', 'instr', 'specialty', 'doctor', 'crm', 'recipeValid']) f.elements[k].value = (m && k === 'id') ? m.id : (k === 'id' ? '' : (p[k] || ''));
+  fillMedSelects(p.form, p.route);
+  f.elements.withFood.value = p.withFood || 'Tanto faz';
+  f.elements.perDose.value = p.perDose ?? 1;
+  const fq = p.freq || {}; f.elements.freqType.value = fq.type || 'todos'; f.elements.every.value = fq.every || 2;
+  f.elements.start.value = fq.start || ''; f.elements.end.value = fq.end || '';
+  $('#freqWeek .wdays').innerHTML = WD.map((d, i) => `<label><input type="checkbox" name="wd" value="${i}" ${(fq.days || []).includes(i) ? 'checked' : ''}>${d}</label>`).join('');
+  f.elements.stockCount.value = m && stockNow(m) != null ? stockNow(m) : (p.stockCount ?? '');
+  const pk = p.pickup || {}; f.elements.pickupProgram.value = pk.program || ''; f.elements.pickupPlace.value = pk.place || '';
+  f.elements.pickupNext.value = pk.next || ''; f.elements.pickupEvery.value = pk.every || 30; f.elements.pickupQty.value = pk.qty || '';
   f.elements.suspended.checked = m ? m.active === false : false;
   $('#medActiveWrap').style.display = m ? '' : 'none';
-  $('#timesBox').innerHTML = (m ? m.times : ['08:00']).map(timeRow).join('');
+  $('#timesBox').innerHTML = ((p.times && p.times.length) ? p.times : ['08:00']).map(timeRow).join('');
+  renderBuyBox(m);
   $('#medExtra').innerHTML = m ? `<button type="button" class="btn btn-bad btn-sm" data-act="delMed" data-id="${m.id}">🗑️ Excluir remédio</button>` : '';
-  openModal('mMed');
+  updateMedFormUi(); openModal('mMed');
+}
+function syncPickupAppt(m) {
+  const pid = 'pk_' + m.id, old = state.appts.find(a => a.id === pid), pk = m.pickup;
+  if (!pk || !pk.program || !pk.next) { if (old && !old.deleted) { old.deleted = true; old.status = 'Cancelada'; old.updatedAt = new Date().toISOString(); enqueue('appt', old); } return; }
+  const a = old || { id: pid }; const wasNew = !old || old.deleted || old.date !== pk.next;
+  Object.assign(a, { type: 'Retirada de remédio', title: `Retirar ${m.name} ${m.dose}`, specialty: m.specialty || '', doctor: '', date: pk.next,
+    location: [pk.program, pk.place].filter(Boolean).join(' — '), prep: 'Levar a receita, documento com foto e CPF.', status: 'Agendada', deleted: false, medId: m.id, pickup: true, updatedAt: new Date().toISOString(), sample: false });
+  if (!old) state.appts.push(a);
+  enqueue('appt', a);
+  if (wasNew) autoNotify(`🏥 *Retirada de remédio agendada*\n👤 ${cfg().patientName}\n💊 ${m.name} ${m.dose}\n📅 ${fmtDT(parseLocal(pk.next))}\n📍 ${a.location}`, 'normal', 'appt');
 }
 async function saveMedForm(e) {
   e.preventDefault(); const f = e.target, fd = new FormData(f);
   const times = [...new Set([...f.querySelectorAll('input[name=time]')].map(i => i.value).filter(Boolean))].sort();
   if (!times.length) { alert('Informe pelo menos um horário.'); return; }
+  const ft = fd.get('freqType'), days = fd.getAll('wd').map(Number);
+  if (ft === 'semana' && !days.length) { alert('Marque os dias da semana em que toma o remédio.'); return; }
   const id = fd.get('id'), old = id ? state.meds.find(m => m.id === id) : null, now = new Date().toISOString();
-  const m = old || { id: uid('m'), createdAt: now, active: true };
-  Object.assign(m, { name: fd.get('name').trim(), dose: fd.get('dose').trim(), times, instr: fd.get('instr').trim(), perDose: num(fd.get('perDose')) || 1,
-    specialty: fd.get('specialty').trim(), doctor: fd.get('doctor').trim(), crm: fd.get('crm').trim(), recipeValid: fd.get('recipeValid'),
+  const m = old || { id: uid('m'), createdAt: now, active: true, purchases: [] };
+  const tx = k => String(fd.get(k) || '').trim();
+  Object.assign(m, { name: tx('name'), generic: tx('generic'), lab: tx('lab'), dose: tx('dose'), purpose: tx('purpose'), form: tx('form'), route: tx('route'),
+    withFood: tx('withFood'), instr: tx('instr'), times, perDose: num(fd.get('perDose')) || 1,
+    freq: { type: ft, days: ft === 'semana' ? days : [], every: ft === 'intervalo' ? (num(fd.get('every')) || 2) : null, start: tx('start') || (ft === 'intervalo' ? dateKey() : ''), end: tx('end') },
+    specialty: tx('specialty'), doctor: tx('doctor'), crm: tx('crm'), recipeValid: tx('recipeValid'),
     active: old ? !f.elements.suspended.checked : true, updatedAt: now, sample: false });
+  m.pickup = tx('pickupProgram') ? { program: tx('pickupProgram'), place: tx('pickupPlace'), next: tx('pickupNext'), every: num(fd.get('pickupEvery')) || 30, qty: num(fd.get('pickupQty')) } : null;
   const sc = num(fd.get('stockCount')), cur = old ? stockNow(old) : null;
-  if (sc == null) { m.stockCount = null; } else if (sc !== cur) { m.stockCount = sc; m.stockDate = now; }
+  if (sc == null) { if (!(m.purchases || []).length) m.stockCount = null; } else if (sc !== cur) { m.stockCount = sc; m.stockDate = now; }
   const file = f.elements.photo.files[0];
   if (file) {
     try {
-      const data = await compressImage(file), imageId = uid('img'); await IDB.put(imageId, data);
-      let doc = state.docs.find(d => d.medId === m.id && d.kind === 'Receita');
-      if (doc) { if (doc.imageId) IDB.del(doc.imageId); Object.assign(doc, { imageId, box: null, date: dateKey() }); }
-      else state.docs.push(doc = { id: uid('doc'), kind: 'Receita', title: `${m.name} ${m.dose}`, specialty: m.specialty, doctor: m.doctor, date: dateKey(), medId: m.id, imageId, box: null });
+      const data = await compressImage(file, 1800, 0.82);
+      const doc = await createDoc([{ src: data }], { kind: 'Receita', title: `${m.name} ${m.dose}`, specialty: m.specialty, doctor: m.doctor, date: dateKey(), medId: m.id });
+      setTimeout(() => ocrDocInBackground(doc), 500);
     } catch (err) { alert('Não consegui ler a foto. Tente outra.'); return; }
   }
   if (!old) state.meds.push(m);
-  enqueue('med', m); save(); render(); closeModal('mMed'); speak(old ? 'Remédio atualizado.' : 'Novo remédio cadastrado com sucesso!');
+  syncPickupAppt(m);
+  enqueue('med', m); save(); render(); closeModal('mMed'); speak(old ? 'Remédio atualizado.' : `Remédio ${m.name} cadastrado com sucesso!`);
+}
+function openBuy(medId, preset = {}) {
+  const f = $('#fBuy'); f.reset();
+  $('#buyMedSel').innerHTML = liveMeds().map(m => `<option value="${m.id}">${esc(m.name)} ${esc(m.dose)}</option>`).join('');
+  if (medId) $('#buyMedSel').value = medId;
+  const m = state.meds.find(x => x.id === $('#buyMedSel').value);
+  $('#buyUnitLbl').textContent = `Quantidade em cada caixa (${m ? unitOf(m) : 'unidades'})`;
+  f.elements.date.value = preset.date || dateKey(); f.elements.boxes.value = preset.boxes || 1; f.elements.perBox.value = preset.perBox || (m && m.lastPerBox) || '';
+  f.elements.price.value = preset.price != null ? String(preset.price).replace('.', ',') : ''; f.elements.store.value = preset.store || ''; f.elements.origin.value = preset.origin || 'Compra';
+  openModal('mBuy');
+}
+function addPurchase(m, b) {
+  m.purchases = m.purchases || [];
+  const p = { id: uid('b'), at: b.at || new Date().toISOString(), qty: b.qty, boxes: b.boxes || 1, perBox: b.perBox || b.qty, price: b.price || 0, store: b.store || '', origin: b.origin || 'Compra', docId: b.docId || null };
+  m.purchases.push(p); if (p.perBox) m.lastPerBox = p.perBox; m.updatedAt = new Date().toISOString();
+  enqueue('med', m);
+  autoNotify(`🛒 *${/grátis|Doação|Amostra/.test(p.origin) ? 'Remédio retirado' : 'Compra registrada'}*\n👤 ${cfg().patientName}\n💊 ${m.name} ${m.dose}: +${p.qty} ${unitOf(m)}${p.price ? `\n💰 ${money(p.price)}` : ''}${p.store ? `\n🏪 ${p.store}` : ''}\n📦 Em casa agora: ${stockNow(m)} ${unitOf(m)}`, 'normal', 'buy');
+  return p;
+}
+function saveBuyForm(e) {
+  e.preventDefault(); const f = e.target, m = state.meds.find(x => x.id === f.elements.med.value); if (!m) return;
+  const boxes = num(f.elements.boxes.value) || 1, perBox = num(f.elements.perBox.value);
+  if (!perBox) { alert('Informe quantos vêm em cada caixa (ex.: 30 comprimidos).'); return; }
+  const d = f.elements.date.value ? parseLocal(f.elements.date.value + 'T12:00') : new Date();
+  const at = f.elements.date.value === dateKey() ? new Date().toISOString() : d.toISOString();
+  addPurchase(m, { at, qty: boxes * perBox, boxes, perBox, price: parseMoney(f.elements.price.value) || 0, store: f.elements.store.value.trim(), origin: f.elements.origin.value });
+  save(); render(); closeModal('mBuy'); if ($('#mMed').classList.contains('open')) renderBuyBox(m);
+  speak(`Pronto! Agora tem ${stockNow(m)} ${unitOf(m)} de ${m.name} em casa.`);
 }
 function openApptForm(id) {
   const a = id ? state.appts.find(x => x.id === id) : null, f = $('#fAppt'); f.reset();
@@ -1497,26 +1910,15 @@ function saveVitalForm(e) {
     closeModal('mVital'); addVital({ type, val: v, context: f.elements.context.value }, 'Manual');
   }
 }
-function openDocForm() {
-  const f = $('#fDocForm'); f.reset(); f.elements.date.value = dateKey();
-  $('#docMedSel').innerHTML = '<option value="">— nenhum —</option>' + liveMeds().map(m => `<option value="${m.id}">${esc(m.name)} ${esc(m.dose)}</option>`).join('');
-  openModal('mDoc');
-}
-async function saveDocForm(e) {
-  e.preventDefault(); const fd = new FormData(e.target), file = e.target.elements.photo.files[0]; if (!file) return;
-  try {
-    const data = await compressImage(file), imageId = uid('img'); await IDB.put(imageId, data);
-    state.docs.push({ id: uid('doc'), kind: fd.get('kind'), title: fd.get('title').trim(), specialty: fd.get('specialty').trim(), doctor: fd.get('doctor').trim(), date: fd.get('date'), medId: fd.get('medId') || null, imageId, box: null });
-    save(); render(); closeModal('mDoc'); speak('Documento guardado no celular.');
-  } catch (err) { alert('Não consegui ler a foto. Tente outra.'); }
-}
 function openSettings() {
   const f = $('#fCfg'), c = cfg();
-  for (const k of ['patientName', 'groupName', 'groupLink', 'sendMode', 'notify', 'sheetUrl', 'sheetToken']) f.elements[k].value = c[k] || '';
+  for (const k of ['patientName', 'groupName', 'groupLink', 'sendMode', 'sheetUrl', 'sheetToken', 'role']) f.elements[k].value = c[k] || '';
+  if (!f.elements.role.value) f.elements.role.value = 'paciente';
   f.elements.fontScale.value = String(c.fontScale || 1); f.elements.contrast.checked = !!c.contrast;
   for (const k of ['sisMax', 'diaMax', 'sisMin', 'diaMin', 'gMin', 'gJejum', 'gPos']) f.elements['t_' + k].value = c.targets[k];
   $('#sheetInfo').textContent = sheetReady() ? `Última sincronização: ${state.lastSync ? fmtDT(state.lastSync) : 'ainda não'} • Na fila: ${state.queue.length}${syncError ? ' • Erro: ' + syncError : ''}` : 'Planilha não ligada. Veja o guia de instalação.';
-  renderTgStatus();
+  renderTgStatus(); if (window.renderSyncStatus) renderSyncStatus();
+  { const a = c.ai || {}; f.elements.aiProvider.value = a.provider || ''; f.elements.aiKey.value = a.key || ''; f.elements.aiModel.value = a.model || ''; f.elements.aiAuto.checked = !!a.auto; f.elements.aiConsent.checked = !!a.consent; }
   f.elements.exportFreq.value = c.exportFreq || 'semanal'; f.elements.exportBackup.checked = c.exportBackup !== false;
   $('#exportInfo').textContent = state.lastExportSent ? 'Último envio: ' + fmtDT(state.lastExportSent) : 'Ainda não enviada.';
   $('#aboutInfo').textContent = `Versão ${VERSION} • ${state.meds.length} remédios • ${state.vitals.length} medições • ${state.docs.length} documentos`;
@@ -1524,10 +1926,13 @@ function openSettings() {
 }
 async function saveSettings(e) {
   e.preventDefault(); const f = e.target, c = cfg(); const wasReady = sheetReady();
-  for (const k of ['patientName', 'groupName', 'groupLink', 'sendMode', 'notify']) c[k] = f.elements[k].value.trim();
+  for (const k of ['patientName', 'groupName', 'groupLink', 'sendMode']) c[k] = f.elements[k].value.trim();
+  if (c.role !== f.elements.role.value) { c.role = f.elements.role.value; c.notif.dose = c.role === 'paciente'; }
   c.sheetUrl = f.elements.sheetUrl.value.trim(); c.sheetToken = f.elements.sheetToken.value.trim();
   c.fontScale = Number(f.elements.fontScale.value) || 1; c.contrast = f.elements.contrast.checked;
   c.exportFreq = f.elements.exportFreq.value; c.exportBackup = f.elements.exportBackup.checked;
+  c.ai = { provider: f.elements.aiProvider.value, key: f.elements.aiKey.value.trim(), model: f.elements.aiModel.value.trim(), auto: f.elements.aiAuto.checked, consent: f.elements.aiConsent.checked };
+  if (c.ai.provider && c.ai.key && !c.ai.consent) alert('Para a IA funcionar, marque que concorda em enviar as fotos para leitura.');
   for (const k of ['sisMax', 'diaMax', 'sisMin', 'diaMin', 'gMin', 'gJejum', 'gPos']) { const v = num(f.elements['t_' + k].value); if (v) c.targets[k] = v; }
   const ph = $('#cfgPhoto').files[0]; if (ph) { try { await IDB.put('patient', await compressImage(ph, 400, 0.8)); } catch (err) {} }
   if (c.sendMode === 'automatico' && !sheetReady()) { c.sendMode = 'compartilhar'; alert('O envio automático só funciona depois de ligar a planilha. Deixei no modo “Pelo WhatsApp do celular”.'); }
@@ -1536,6 +1941,28 @@ async function saveSettings(e) {
     if (state.meds.some(m => m.sample) && confirm('Planilha ligada! Quer apagar os dados de exemplo agora, para não misturar?')) clearSamples(true);
     pushAll(); pullSheet(true);
   }
+}
+function openNotif() {
+  const f = $('#fNotif'), n = cfg().notif, fa = cfg().fam;
+  for (const k of ['dose', 'daily', 'apptEve', 'lowStock']) f.elements[k].checked = !!n[k];
+  f.elements.followUp.value = String(n.followUp ?? 30); f.elements.dailyTime.value = n.dailyTime || '07:30'; f.elements.apptEveTime.value = n.apptEveTime || '18:00';
+  f.elements.apptBefore.value = String(n.apptBefore ?? 2); f.elements.lowDays.value = n.lowDays || 7;
+  f.elements.fTaken.checked = !!fa.taken; f.elements.fMissed.checked = !!fa.missed; f.elements.fAppts.checked = !!fa.appts; f.elements.fBuys.checked = !!fa.buys;
+  f.elements.fVitals.value = fa.vitals || 'alertas'; f.elements.fReport.value = fa.report || 'semanal'; f.elements.fReportTime.value = fa.reportTime || '20:00';
+  f.elements.fReportDay.innerHTML = WDL.map((d, i) => `<option value="${i}">${d}</option>`).join(''); f.elements.fReportDay.value = String(fa.reportDay || 0);
+  f.elements.exportFreq.value = cfg().exportFreq || 'semanal';
+  $('#famHint').innerHTML = tgReady() ? `Enviado sozinho para <b>${esc(cfg().tgChatTitle)}</b>.` : '⚠️ O Telegram ainda não está ligado: sem ele, os avisos automáticos não saem. Ligue em ⚙️ Ajustes → Grupo da família no Telegram.';
+  openModal('mNotif');
+}
+function saveNotif(e) {
+  e.preventDefault(); const f = e.target, n = cfg().notif, fa = cfg().fam;
+  for (const k of ['dose', 'daily', 'apptEve', 'lowStock']) n[k] = f.elements[k].checked;
+  n.followUp = Number(f.elements.followUp.value); n.dailyTime = f.elements.dailyTime.value || '07:30'; n.apptEveTime = f.elements.apptEveTime.value || '18:00';
+  n.apptBefore = Number(f.elements.apptBefore.value); n.lowDays = num(f.elements.lowDays.value) || 7;
+  fa.taken = f.elements.fTaken.checked; fa.missed = f.elements.fMissed.checked; fa.appts = f.elements.fAppts.checked; fa.buys = f.elements.fBuys.checked;
+  fa.vitals = f.elements.fVitals.value; fa.report = f.elements.fReport.value; fa.reportTime = f.elements.fReportTime.value || '20:00'; fa.reportDay = Number(f.elements.fReportDay.value);
+  cfg().exportFreq = f.elements.exportFreq.value; cfg().cfgAt = new Date().toISOString();
+  save(); render(); closeModal('mNotif'); toast('🔔 Notificações salvas');
 }
 function clearSamples(silent) {
   if (!silent && !confirm('Apagar os remédios, consultas e medições de EXEMPLO? Os seus dados continuam.')) return;
@@ -1566,33 +1993,35 @@ const ACT = {
   speakMeds, speakVitals, help: speakHelp,
   speakAppt: id => { const a = state.appts.find(x => x.id === id); if (!a) return; const d = parseLocal(a.date); speak(`${a.type}: ${a.title}. ${whenLabel(d)}, ${longDate(d)}, às ${sayTime(hm(d))}. ${a.location ? 'Local: ' + a.location + '.' : ''} ${a.prep ? 'Preparo: ' + a.prep : ''}`); },
   newMed: () => openMedForm(), editMed: id => openMedForm(id),
+  newBuy: id => openBuy(id),
+  openNotif: () => openNotif(),
+  delBuy: v => { const [mid, bid] = v.split('|'), m = state.meds.find(x => x.id === mid); if (!m || !confirm('Apagar esta compra? O estoque será recalculado.')) return; const b = (m.purchases || []).find(x => x.id === bid); if (b) { b.deleted = true; m.updatedAt = new Date().toISOString(); enqueue('med', m); save(); render(); renderBuyBox(m); } },
+  pickupDone: id => {
+    const a = state.appts.find(x => x.id === id), m = a && state.meds.find(x => x.id === a.medId); if (!a || !m) return;
+    const q = prompt(`Quantos ${unitOf(m)} de ${m.name} você retirou?`, (m.pickup && m.pickup.qty) || m.lastPerBox || 30); if (q == null) return;
+    const qty = num(String(q).replace(',', '.')); if (!qty) return;
+    addPurchase(m, { qty, perBox: qty, price: 0, store: (m.pickup && m.pickup.place) || '', origin: `${(m.pickup && m.pickup.program) || 'Retirada'} (grátis)` });
+    a.status = 'Realizada'; a.updatedAt = new Date().toISOString(); a.id = a.id + '_' + dateKey(parseLocal(a.date)).replace(/-/g, ''); enqueue('appt', a);
+    if (m.pickup) { const nx = parseLocal(m.pickup.next || a.date); nx.setDate(nx.getDate() + (m.pickup.every || 30)); m.pickup.next = toLocalInput(nx); syncPickupAppt(m); }
+    save(); render(); speak(`Anotado! ${qty} ${unitOf(m)} de ${m.name}. ${m.pickup ? 'A próxima retirada é ' + longDate(parseLocal(m.pickup.next)) + '.' : ''}`);
+  },
   addTime: () => { if ($('#timesBox').children.length < 8) $('#timesBox').insertAdjacentHTML('beforeend', timeRow('')); },
   rmTime: (id, el) => { if ($('#timesBox').children.length > 1) el.closest('.row').remove(); },
-  delMed: id => { const m = state.meds.find(x => x.id === id); if (!m || !confirm(`Excluir ${m.name}? O histórico de doses continua guardado.`)) return; m.deleted = true; m.active = false; m.updatedAt = new Date().toISOString(); enqueue('med', m); save(); render(); closeModal('mMed'); },
+  delMed: id => { const m = state.meds.find(x => x.id === id); if (!m || !confirm(`Excluir ${m.name}? O histórico de doses continua guardado.`)) return; m.deleted = true; m.active = false; m.pickup = null; syncPickupAppt(m); m.updatedAt = new Date().toISOString(); enqueue('med', m); save(); render(); closeModal('mMed'); },
   newAppt: () => openApptForm(), editAppt: id => openApptForm(id),
   delAppt: id => { const a = state.appts.find(x => x.id === id); if (!a || !confirm('Excluir este compromisso?')) return; a.deleted = true; a.status = 'Cancelada'; a.updatedAt = new Date().toISOString(); enqueue('appt', a); save(); render(); closeModal('mAppt'); },
   medAlarm, apptAlarm,
   newVital: t => openVitalForm(t),
-  delVital: id => { if (!confirm('Apagar esta medição?')) return; const v = state.vitals.find(x => x.id === id); state.vitals = state.vitals.filter(x => x.id !== id); if (v) enqueue('vitalDel', { id }); save(); render(); },
-  newDoc: openDocForm,
-  viewMed: id => openViewer({ medId: id }), viewDoc: id => openViewer({ docId: id }),
-  zoom: d => { const z = Number(d); viewer.zoom = z === 0 ? 1 : Math.max(1, Math.min(4, viewer.zoom + z)); $('#vwPaper').style.width = viewer.zoom * 100 + '%'; },
-  markBox: () => { viewer.marking = !viewer.marking; $('#vwPort').classList.toggle('marking', viewer.marking); $('#vwMark').textContent = viewer.marking ? '✋ Arraste sobre a posologia' : '🖍️ Marcar posologia'; if (viewer.marking) { viewer.zoom = 1; $('#vwPaper').style.width = '100%'; } },
-  speakDoc: () => {
-    const doc = state.docs.find(d => d.id === viewer.docId), m = state.meds.find(x => x.id === (viewer.medId || (doc && doc.medId)));
-    let t = doc ? `${doc.kind}: ${doc.title}. ${doc.doctor ? 'Médico: ' + doc.doctor + '.' : ''} ` : '';
-    if (m) t += `Receita de ${m.doctor || 'seu médico'}. ${m.name}, ${m.dose}. ${m.instr || ''} Horários: ${(m.times || []).map(sayTime).join(' e ')}.`;
-    speak(t || 'Documento sem descrição.');
-  },
-  delDoc: () => { const d = state.docs.find(x => x.id === viewer.docId); if (!d || !confirm('Apagar este documento do celular?')) return; if (d.imageId) IDB.del(d.imageId); state.docs = state.docs.filter(x => x.id !== d.id); save(); render(); closeModal('mView'); },
+  delVital: id => { if (!confirm('Apagar esta medição?')) return; const v = state.vitals.find(x => x.id === id); state.vitals = state.vitals.filter(x => x.id !== id); state.deleted[id] = new Date().toISOString(); if (v) enqueue('vitalDel', { id }); save(); render(); },
   report: () => notifyFamily(buildReport(), 'normal', 'boletim'),
   shareSend: () => {
     const text = shareText;
-    if (navigator.share) navigator.share({ text }).catch(() => {});
-    else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    if (NATIVE && plug('Share')) plug('Share').share({ text, dialogTitle: 'Enviar para a família' }).catch(() => {});
+    else if (navigator.share) navigator.share({ text }).catch(() => {});
+    else openExternal('https://wa.me/?text=' + encodeURIComponent(text));
     closeModal('mShare');
   },
-  shareGroup: () => { copyText(shareText); window.open(cfg().groupLink, '_blank', 'noopener'); toast('📋 Mensagem copiada. No grupo, toque e segure no campo de texto e escolha “Colar”.'); closeModal('mShare'); },
+  shareGroup: () => { copyText(shareText); openExternal(cfg().groupLink); toast('📋 Mensagem copiada. No grupo, toque e segure no campo de texto e escolha “Colar”.'); closeModal('mShare'); },
   testSheet: async () => {
     const f = $('#fCfg'); const url = f.elements.sheetUrl.value.trim(), tk = f.elements.sheetToken.value.trim();
     if (!url || !tk) { toast('Preencha o endereço e o código.'); return; }
@@ -1605,6 +2034,7 @@ const ACT = {
   syncNow: async () => { await flushQueue(); await pullSheet(true); openSettings(); },
   pushAll,
   askNotif: async () => {
+    if (NATIVE) return nativeAskPermissions();
     if (!('Notification' in window)) { toast('Este celular não permite avisos para este app. No iPhone, instale o app na Tela de Início primeiro.'); return; }
     const p = await Notification.requestPermission(); toast(p === 'granted' ? '🔔 Avisos permitidos' : 'Avisos não permitidos');
   },
@@ -1620,9 +2050,12 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = [...document.querySelectorAll('.modal.open')].pop(); if (m && m.id !== 'mAlarm') m.classList.remove('open'); } });
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'mAlarm') m.classList.remove('open'); }));
 $('#fMed').addEventListener('submit', saveMedForm);
+$('#fBuy').addEventListener('submit', saveBuyForm);
+$('#fNotif').addEventListener('submit', saveNotif);
+$('#fMed').addEventListener('change', e => { if (e.target.name === 'form') $('#medRoute').value = formOf({ form: e.target.value })[4]; if (['form', 'freqType', 'pickupProgram'].includes(e.target.name)) updateMedFormUi(); });
+$('#buyMedSel').addEventListener('change', () => { const m = state.meds.find(x => x.id === $('#buyMedSel').value); if (m) { $('#buyUnitLbl').textContent = `Quantidade em cada caixa (${unitOf(m)})`; if (m.lastPerBox) $('#fBuy').elements.perBox.value = m.lastPerBox; } });
 $('#fAppt').addEventListener('submit', saveApptForm);
 $('#fVital').addEventListener('submit', saveVitalForm);
-$('#fDocForm').addEventListener('submit', saveDocForm);
 $('#fCfg').addEventListener('submit', saveSettings);
 $('#fSpec').addEventListener('change', renderDocs); $('#fDoc').addEventListener('change', renderDocs);
 $('#restoreInput').addEventListener('change', e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; });
@@ -1780,6 +2213,7 @@ function renderTgStatus() {
 }
 Object.assign(ACT, {
   tgOpen: () => openTg(),
+  testAlarm: () => nativeTestAlarm(),
   sendSheet: () => sendSpreadsheet(false),
   dlSheet: () => downloadOrShare(buildWorkbook(), sheetName()),
   tgClose: () => { clearInterval(TG.poll); closeModal('mTg'); },
@@ -1832,7 +2266,9 @@ function renderWizard() {
   if (st === 'inicio') h = `<div style="text-align:center;font-size:4rem;margin-top:20px">❤️</div>
     <h2 style="text-align:center">Bem-vindo à Agenda Médica Familiar</h2>
     <p class="muted" style="text-align:center">Vamos deixar tudo pronto em poucos passos. Leva uns 5 minutos.<br>Dá para mudar tudo depois em ⚙️ Ajustes.</p>
-    ${sheetReady() ? `<div class="banner b-info">✅ Este celular já recebeu a ligação com a planilha${c.patientName ? ' de <b>' + esc(c.patientName) + '</b>' : ''}.</div>` : ''}`;
+    ${sheetReady() ? `<div class="banner b-info">✅ Este celular já recebeu a ligação com a planilha${c.patientName ? ' de <b>' + esc(c.patientName) + '</b>' : ''}.</div>` : ''}
+    <button class="btn btn-2 btn-wide" data-act="syncJoin" style="margin-top:16px">📲 Já uso a Agenda em outro celular</button>
+    <div class="hint" style="text-align:center">Para filhos e cuidadores: pega todas as informações do celular principal.</div>`;
   if (st === 'quem') h = `${step}<h2>👤 Quem vai usar o app?</h2>
     <div class="fg"><label>Nome (como gosta de ser chamada)</label><input class="fc" id="wzName" value="${esc(c.patientName)}" placeholder="Ex.: Dona Maria" /></div>
     <div class="fg"><label>Foto (opcional)</label><input class="fc" type="file" accept="image/*" id="wzPhoto" /><div class="hint">A foto fica só neste celular.</div></div>`;
@@ -1878,11 +2314,21 @@ function renderWizard() {
   if (st === 'remedios') h = `${step}<h2>💊 Como quer começar?</h2>
     <button class="opt ${WZ.sample === 'vazio' ? 'sel' : ''}" data-act="wzSample" data-id="vazio"><b>✨ Começar do zero (recomendado)</b>${sheetReady() ? 'Os remédios e consultas cadastrados na planilha aparecem sozinhos.' : 'Depois toque em “➕ Remédio” para cadastrar.'}</button>
     <button class="opt ${WZ.sample === 'exemplo' ? 'sel' : ''}" data-act="wzSample" data-id="exemplo"><b>🧪 Ver com exemplos</b>Mostra remédios e consultas de mentira para conhecer o app. Apague depois em ⚙️ Ajustes.</button>`;
-  if (st === 'permissoes') h = `${step}<h2>🔔 Permissões do celular</h2>
+  if (st === 'permissoes' && NATIVE) h = `${step}<h2>🔔 Alarmes e permissões</h2>
+    <p class="muted">Toque em cada botão e responda <b>Permitir</b>.</p>
+    <button class="opt" data-act="askNotif"><b>🔔 Notificações e alarmes</b>O alarme toca na hora do remédio mesmo com a tela bloqueada, e tem o botão “✅ Já tomei” na própria notificação.</button>
+    <button class="opt" data-act="wzMic"><b>🎙️ Microfone</b>Para falar comandos como “Já tomei”. Toque e diga “teste”.</button>
+    <div class="card"><b>🔋 Muito importante: não deixar o celular “matar” o app</b>
+      <div class="small" style="margin:6px 0">Alguns celulares desligam os alarmes para economizar bateria. Faça uma vez:</div>
+      <ol class="steps"><li>Abra <b>Configurações</b> do celular → <b>Apps</b> → <b>Agenda Médica</b>.</li>
+      <li>Toque em <b>Bateria</b> e escolha <b>Sem restrições</b> (ou “Não otimizar”).</li>
+      <li><b>Samsung:</b> em Configurações → <b>Cuidados com o aparelho → Bateria → Limites de uso em segundo plano</b>, confira se a Agenda Médica <b>não</b> está em “Apps em suspensão”.<br><b>Xiaomi:</b> em Apps → Agenda Médica, ligue <b>Início automático</b>.</li></ol></div>
+    <button class="btn btn-ok btn-wide" data-act="testAlarm">⏰ Testar o alarme (toca em 30 segundos)</button>`;
+  else if (st === 'permissoes') h = `${step}<h2>🔔 Permissões do celular</h2>
     <p class="muted">Toque em cada botão e responda <b>Permitir</b>.</p>
     <button class="opt" data-act="askNotif"><b>🔔 Avisos na tela</b>Para o alarme de “Hora do remédio”.</button>
     <button class="opt" data-act="wzMic"><b>🎙️ Microfone</b>Para falar comandos como “Já tomei”. Toque e diga “teste”.</button>
-    ${deferredInstall ? `<button class="opt" data-act="install"><b>📲 Instalar na tela inicial</b>Vira um ícone, como os outros aplicativos.</button>`
+    ${NATIVE ? '' : deferredInstall ? `<button class="opt" data-act="install"><b>📲 Instalar na tela inicial</b>Vira um ícone, como os outros aplicativos.</button>`
       : standalone ? '<div class="banner b-info">✅ App já instalado na tela inicial.</div>'
       : isIOS ? `<div class="banner b-info">📲 Para instalar no iPhone: toque em <b>Compartilhar ⬆️</b> no Safari e em <b>“Adicionar à Tela de Início”</b>.</div>`
       : `<div class="banner b-info">📲 Para instalar: no menu ⋮ do Chrome, toque em <b>“Instalar app”</b> ou <b>“Adicionar à tela inicial”</b>.</div>`}
@@ -1890,7 +2336,7 @@ function renderWizard() {
   if (st === 'pronto') h = `<div style="text-align:center;font-size:4rem;margin-top:20px">🎉</div><h2 style="text-align:center">Tudo pronto, ${esc(firstName() || '')}!</h2>
     <div class="card"><div>👤 ${esc(c.patientName)}</div><div>🔤 Letra: ${({ 1: 'normal', 1.15: 'grande', 1.3: 'muito grande', 1.45: 'enorme' })[c.fontScale] || 'normal'}${c.contrast ? ' • alto contraste' : ''}</div>
       <div>📱 Dados guardados neste celular${tgReady() && c.exportFreq !== 'off' ? ` • 📊 planilha e cópia ${c.exportFreq === 'diario' ? 'todo dia' : 'toda semana'} no Telegram` : ''}${sheetReady() ? ' • ligado à planilha Google' : ''}</div><div>${tgReady() ? '📣 Avisos no Telegram: ' + esc(c.tgChatTitle) : c.groupLink ? '💬 Avisos pelo WhatsApp: ' + esc(c.groupName) : '💬 Avisos: pelo WhatsApp, escolhendo o grupo'}</div></div>
-    <p class="muted">Próximo passo: cadastrar os remédios (➕ Remédio) e tocar em ⏰ Alarme em cada um.</p>`;
+    <p class="muted">Próximo passo: cadastrar os remédios (➕ Remédio)${NATIVE ? '. Os alarmes são criados sozinhos' : ' e tocar em ⏰ Alarme em cada um'}.</p>`;
   $('#wzBody').innerHTML = h; $('#wizard').scrollTop = 0;
 }
 async function wzCollect() {
@@ -1929,7 +2375,8 @@ Object.assign(ACT, {
   wzMode: m => { WZ.mode = m; renderWizard(); }, wzConnect,
   wzSample: v => { WZ.sample = v; renderWizard(); },
   wzExport: v => { cfg().exportFreq = v; save(); renderWizard(); },
-  wzMic: () => { if (!SR) { speak('Este celular não aceita comando de voz neste app. Os botões funcionam normalmente.'); return; }
+  wzMic: async () => { if (NATIVE) { const m = await nativeListen(); if (m && m.length) speak(`Ouvi: ${m[0]}. O microfone está funcionando!`); return; }
+    if (!SR) { speak('Este celular não aceita comando de voz neste app. Os botões funcionam normalmente.'); return; }
     const r = new SR(); r.lang = 'pt-BR'; r.onresult = e => speak(`Ouvi: ${e.results[0][0].transcript}. O microfone está funcionando!`);
     r.onerror = e => speak(e.error === 'network' ? 'O comando de voz precisa de internet neste celular.' : 'Não consegui usar o microfone. Verifique a permissão.');
     try { r.start(); toast('🎙️ Fale “teste”...'); } catch (e) {} },
@@ -1940,26 +2387,38 @@ Object.assign(ACT, {
 window.addEventListener('online', () => { renderStatus(); flushQueue(); flushTg(); checkAutoExport(); pullSheet(); });
 window.addEventListener('offline', renderStatus);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $('#btnInstall').style.display = ''; if ($('#wizard').classList.contains('open')) renderWizard(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); checkReminders(); flushQueue(); flushTg(); checkAutoExport(); pullSheet(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); checkReminders(); flushQueue(); flushTg(); checkAutoExport(); pullSheet(); HOOKS.visible.forEach(f => f()); } });
 let lastMinute = -1;
-setInterval(() => { const m = nowMin(); if (m !== lastMinute) { lastMinute = m; renderToday(); renderBanners(); } checkReminders(); }, 20000);
+setInterval(() => { const m = nowMin(); if (m !== lastMinute) { lastMinute = m; renderToday(); renderBanners(); checkMissed(); checkAutoReport(); } checkReminders(); }, 20000);
 setInterval(() => { flushQueue(); flushTg(); checkAutoExport(); pullSheet(); }, 10 * 60000);
+setInterval(() => HOOKS.tick.forEach(f => f()), 3 * 60000);
 
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (NATIVE) document.documentElement.classList.add('native');
+if (!NATIVE && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+function boot() {
 applyLook(); render();
 if (pendingConnect) {
   if (!cfg().onboarded) { applyConnect(pendingConnect); WZ.conn = 'Recebido pelo link.'; }
   else if (confirm(`Ligar este celular à planilha${pendingConnect.n ? ' de ' + pendingConnect.n : ''}?`)) { applyConnect(pendingConnect); render(); pullSheet(true); flushQueue(); }
 }
 if (!cfg().onboarded) openWizard();
-else if (isIOS && !standalone && !localStorage.getItem('am_ios_tip')) {
+else if (!NATIVE && isIOS && !standalone && !localStorage.getItem('am_ios_tip')) {
   $('#banners').insertAdjacentHTML('afterbegin', `<div class="banner b-info">📲 Para instalar no iPhone: toque em <b>Compartilhar ⬆️</b> e depois em <b>“Adicionar à Tela de Início”</b>.</div>`);
   localStorage.setItem('am_ios_tip', '1');
 }
-setTimeout(() => { checkReminders(); flushQueue(); flushTg(); checkAutoExport(); pullSheet(); }, 1500);
+nativeInit();
+setTimeout(() => { checkReminders(); checkMissed(); flushQueue(); flushTg(); checkAutoExport(); checkAutoReport(); pullSheet(); HOOKS.boot.forEach(f => f()); }, 1500);
+}
 </script>
+<script src="js/pdf.js"></script>
+<script src="js/docs.js"></script>
+<script src="js/scan.js"></script>
+<script src="js/voz.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/vendor/qrcode.js"></script>
+<script>boot();</script>
 </body>
 </html>

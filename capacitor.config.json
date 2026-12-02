@@ -1,0 +1,9 @@
+{
+  "appId": "br.familia.agendamedica",
+  "appName": "Agenda Médica",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_icon", "iconColor": "#0f766e" }
+  }
+}
