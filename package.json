@@ -1,6 +1,6 @@
 {
   "name": "agenda-medica-familiar",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "private": true,
   "description": "Agenda Médica Familiar — app Android (Capacitor)",
   "scripts": {

@@ -7,11 +7,12 @@
    5) Mostra tudo para a pessoa conferir antes de salvar
    ===================================================================== */
 const SCAN_KINDS = {
+  auto: ['🔍', 'Não sei o tipo: descobrir sozinho', 'O app lê o papel ou o PDF e descobre se é receita, exame, consulta ou nota'],
   receita: ['📝', 'Receita médica', 'Cadastra os remédios com dose, horários e para que serve'],
-  consulta: ['📅', 'Marcação de consulta ou exame', 'Coloca na agenda com data, local e preparo'],
+  consulta: ['📅', 'Consulta ou exame (marcação ou pedido)', 'Coloca na agenda com data, local, exames e preparo'],
   nota: ['🧾', 'Nota fiscal ou cupom da farmácia', 'Anota quanto pagou e soma ao estoque'],
   farmacia: ['🏥', 'Comprovante da Farmácia Popular / Cidadã', 'Agenda as próximas retiradas gratuitas'],
-  outro: ['📄', 'Outro documento (exame, laudo, atestado)', 'Guarda em PDF e lê em voz alta']
+  outro: ['📄', 'Resultado de exame, laudo, atestado', 'Guarda em PDF e lê em voz alta']
 };
 let SCAN = null;
 
@@ -98,11 +99,13 @@ function captureSession(multi = true) {
       $('#scT').textContent = '📷 Fotografar';
       $('#scBody').innerHTML = `<p>${pages.length ? `<b>✅ ${pages.length} página(s).</b> ${multi ? 'Tem mais páginas? Fotografe de novo.' : ''}` : 'Coloque o papel numa mesa com boa luz e fotografe de cima, com o papel inteiro aparecendo.'}</p>
         <div class="row" style="gap:6px;margin-bottom:10px">${pages.map(p => `<img class="thumb" src="${p.src}" alt="página">`).join('')}</div>
+        ${pages.pdfOrig ? `<p class="small muted">📎 ${esc(pages.pdfOrig.name)}${pages.some(p => p.fromPdf) ? ' — texto do PDF lido ✅' : ''}</p>` : ''}
         ${busy ? '<p class="muted">⏳ Preparando a foto...</p>' : ''}
         <div class="acts" style="flex-direction:column">
           ${pages.length ? `<button class="btn btn-ok" data-cap="DONE">✅ Pronto: ler ${pages.length} página(s)</button>` : ''}
           ${!pages.length || multi ? `<button class="btn ${pages.length ? 'btn-2' : 'btn-ok'}" data-cap="CAMERA">📷 ${pages.length ? 'Fotografar outra página' : 'Tirar foto'}</button>
           <button class="btn btn-2" data-cap="PHOTOS">🖼️ Escolher da galeria</button>
+          <button class="btn btn-2" data-cap="FILE">📎 Anexar arquivo (PDF ou foto)</button>
           ${cfg().useScanner && plug('DocumentScanner') ? '<button class="btn btn-2" data-cap="SCANNER">📄 Scanner do Google (recorta sozinho)</button>' : ''}` : ''}
           <button class="btn btn-2 btn-sm" data-cap="CANCEL">Cancelar</button>
         </div>`;
@@ -115,11 +118,13 @@ function captureSession(multi = true) {
       busy = true; draw();
       try {
         if (a === 'SCANNER') pages.push(...await scanNative(multi));
+        else if (a === 'FILE') { const got = await pickFiles(multi); pages.push(...got); if (got.pdfOrig && !pages.pdfOrig) pages.pdfOrig = got.pdfOrig; }
+        else if (!plug('Camera')) pages.push(...await pickImages(multi));
         else for (const ph of await camShot(a)) pages.push(await pathToPage(ph));
       } catch (err) { if (!isCancel(err)) { logProblem('foto: ' + (err.message || err)); toast('⚠️ Não consegui pegar a foto: ' + (err.message || err)); } }
       finally { busy = false; draw(); }
     };
-    const end = v => { $('#scBody').removeEventListener('click', onClick); capSession = null; if (!v.length) closeModal('mScan'); resolve(v); };
+    const end = v => { $('#scBody').removeEventListener('click', onClick); capSession = null; if (!v.length) closeModal('mScan'); if (v.length && pages.pdfOrig) v.pdfOrig = pages.pdfOrig; resolve(v); };
     capSession = { end };
     $('#scBody').addEventListener('click', onClick); draw();
   });
@@ -127,7 +132,7 @@ function captureSession(multi = true) {
 async function capturePages({ multi = true } = {}) {
   if (NATIVE && plug('Camera')) return captureSession(multi);
   if (NATIVE && plug('DocumentScanner') && cfg().useScanner) { try { return await scanNative(multi); } catch (e) { if (isCancel(e)) return []; } }
-  return pickImages(multi);
+  return captureSession(multi);
 }
 /* Se o Android fechou o app para economizar memória enquanto a câmera estava aberta, recupera a foto */
 if (NATIVE && plug('App')) plug('App').addListener('appRestoredResult', async ev => {
@@ -167,7 +172,7 @@ async function ocrPage(p) {
 }
 async function ocrPages(pages, onStep) {
   if (!NATIVE || !plug('TextRecognition')) return false;
-  for (let i = 0; i < pages.length; i++) { if (onStep) onStep(i); crumb.set('leitura'); try { await ocrPage(pages[i]); } catch (e) { logProblem('leitura do texto: ' + (e.message || e)); } finally { crumb.clear(); } }
+  for (let i = 0; i < pages.length; i++) { if (pages[i].lines && pages[i].lines.length) continue; if (onStep) onStep(i); crumb.set('leitura'); try { await ocrPage(pages[i]); } catch (e) { logProblem('leitura do texto: ' + (e.message || e)); } finally { crumb.clear(); } }
   return true;
 }
 /** Reconhece o texto de um documento já guardado (sem bloquear a tela) */
@@ -197,7 +202,7 @@ const AI_PROMPT = {
 {"medico":"","crm":"","especialidade":"","data":"AAAA-MM-DD","remedios":[{"nome":"nome como está escrito (marca ou genérico)","generico":"princípio ativo, se souber","dose":"ex.: 50mg","tipo":"um destes: ${AI_TIPOS}","quantidade_por_vez":1,"horarios":["08:00"],"dias":"todos | semana:1,3,5 (0=domingo) | intervalo:2","duracao_dias":null,"com_comida":"Tanto faz | Em jejum | Antes da refeição | Junto com a refeição | Depois da refeição | Antes de dormir","para_que_serve":"","instrucoes":"posologia como está escrita"}],"texto":"transcrição completa"}
 Regras: "de 8 em 8 horas" = ["08:00","16:00","00:00"]; "12 em 12" = ["08:00","20:00"]; "1x ao dia" = ["08:00"]; "à noite" = ["21:00"]; "uso contínuo" => duracao_dias null. Se não tiver certeza de um campo, deixe vazio. Não invente remédios.`,
   consulta: `Leia este papel de marcação de consulta ou exame (Brasil). Responda SOMENTE com JSON:
-{"tipo":"Consulta | Retorno | Exame de laboratório | Exame de imagem | Vacina | Outro","descricao":"","especialidade":"","medico":"","data":"AAAA-MM-DD","hora":"HH:MM","local":"nome e endereço","preparo":"jejum, o que levar etc.","texto":"transcrição completa"}`,
+{"tipo":"Consulta | Retorno | Exame de laboratório | Exame de imagem | Vacina | Outro","descricao":"o que é; se for pedido de exames, liste os nomes dos exames separados por vírgula","especialidade":"","medico":"","data":"AAAA-MM-DD","hora":"HH:MM","local":"nome e endereço","preparo":"jejum, o que levar etc.","texto":"transcrição completa"}`,
   nota: `Leia esta nota fiscal ou cupom de farmácia (Brasil). Responda SOMENTE com JSON:
 {"loja":"","data":"AAAA-MM-DD","itens":[{"descricao":"","quantidade":1,"unidades_por_caixa":null,"valor_total":0.0}],"total":0.0,"texto":"transcrição completa"}
 valor_total é o valor pago por aquele item (número com ponto decimal). unidades_por_caixa: ex. 30 para "C/30" ou "30 comprimidos".`,
@@ -209,7 +214,9 @@ function parseJsonLoose(t) { const m = String(t || '').match(/\{[\s\S]*\}/); ret
 async function aiExtract(kind, pages) {
   const a = cfg().ai || {}; if (!aiReady()) throw new Error('leitura por IA não está ligada');
   if (!navigator.onLine) throw new Error('sem internet');
-  const imgs = pages.slice(0, 6).map(p => p.src.split(',')[1]), prompt = AI_PROMPT[kind] || AI_PROMPT.texto;
+  const imgs = pages.slice(0, 6).map(p => p.src.split(',')[1]);
+  const pdfText = pages.filter(p => p.fromPdf).map(p => p.text).join('\n').slice(0, 20000);
+  const prompt = (AI_PROMPT[kind] || AI_PROMPT.texto) + (pdfText ? `\n\nTexto exato extraído do arquivo PDF (use para conferir nomes e números):\n${pdfText}` : '');
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 90000);
   try {
     if (a.provider === 'gemini') {
@@ -381,6 +388,14 @@ function parseConsulta(lines) {
   if (li < 0) li = lines.findIndex(l => /\b(cl[ií]nica|hospital|laborat[oó]rio|centro m[eé]dico|ubs|unidade|policl[ií]nica|consult[oó]rio)\b/i.test(l) && !/agendamento|comprovante/i.test(l));
   if (li >= 0) o.location = [lines[li], /\b(rua|av\.?|avenida|\d{2,})\b|bairro/i.test(lines[li + 1] || '') && !/preparo|jejum/i.test(lines[li + 1] || '') ? lines[li + 1] : ''].filter(Boolean).join(' — ').replace(/^\s*(local|endere[cç]o|onde)\s*[:\-]\s*/i, '').trim();
   o.prep = lines.filter(l => /jejum|preparo|levar|trazer|chegar com|anteced[eê]ncia|bexiga cheia|suspender|n[aã]o (comer|beber)/i.test(l)).join(' ').replace(/^\s*preparo\s*[:\-]\s*/i, '').trim();
+  const ped = /solicito|solicita[cç][aã]o de exames?|pedido de exames?|requisi[cç][aã]o/i.test(text);
+  if (ped) {
+    const EX = /\b(?:hemograma|glicemia|glicose|hemoglobina glicada|colesterol|hdl|ldl|triglicer|creatinina|ureia|tsh|t4|tgo|tgp|potassio|sodio|acido urico|urina|eas|fezes|psa|vitamina [a-z0-9]+|ferritina|pcr|ultrass\w*|raio[ -]?x|tomografia|resson\w*|mamografia|densitometria|ecocardiogram\w*|eletrocardiogram\w*|holter|mapa|doppler|endoscopia|colonoscopia)\b/;
+    const names = [...new Set(lines.filter(l => EX.test(norm(l))).map(l => tidyName(l.replace(/^\s*[-•*\d.)]+\s*/, '').replace(/^(solicito|exames?)\s*[:\-]?\s*/i, '').trim())).filter(Boolean))].slice(0, 12);
+    if (names.length) { o.title = names.join(', ').slice(0, 140); if (!ex && !lab) o.type = 'Exame de laboratório'; }
+    if (!/agend|marcad|comparecer/i.test(text)) { o.date = ''; o.time = ''; if (!/^\s*(local|endere[cç]o|onde)\s*[:\-]/im.test(text)) o.location = ''; }
+    o.prep = lines.filter(l => !EX.test(norm(l)) && /jejum|preparo|levar|trazer|bexiga cheia|suspender/i.test(l)).join(' ').replace(/^\s*preparo\s*[:\-]\s*/i, '').trim();
+  }
   return o;
 }
 function matchMed(desc) {
@@ -444,11 +459,14 @@ async function scanKind(kind) {
   await processScan(kind, pages);
 }
 async function processScan(kind, pages) {
-  SCAN = { kind, pages, data: null, source: 'celular', note: '' };
-  scanProgress('Lendo o texto da foto...', 0.15);
+  SCAN = { kind, pages, data: null, source: 'celular', note: '', guessed: false };
+  scanProgress('Lendo o texto...', 0.15);
   const okOcr = await ocrPages(pages, i => scanProgress(`Lendo a página ${i + 1} de ${pages.length}...`, 0.2 + 0.6 * i / pages.length));
+  const hasText = pages.some(p => p.lines && p.lines.length);
+  if (kind === 'auto') { kind = SCAN.kind = hasText ? classifyDoc(pages.map(p => p.text || (p.lines || []).map(l => l.t).join('\n')).join('\n')) : 'outro'; SCAN.guessed = hasText; }
+  try { localStorage.setItem('am_scan_kind', kind); } catch (e) {}
   SCAN.data = parseOffline(kind, pages);
-  if (!okOcr) SCAN.note = 'Neste aparelho o texto não é lido sozinho (só no app Android).';
+  if (!okOcr && !hasText) SCAN.note = 'Neste aparelho o texto de fotos não é lido sozinho (só no app Android).';
   if (aiReady() && ((cfg().ai || {}).auto || !useful(kind, SCAN.data))) await runAi(true);
   renderReview();
 }
@@ -468,8 +486,12 @@ function freqStr(f) { return f.type === 'semana' ? 'semana:' + f.days.join(',') 
 function renderReview() {
   const { kind, pages, data, source, note } = SCAN, K = SCAN_KINDS[kind];
   $('#scT').textContent = `${K[0]} ${K[1]}`;
-  let h = `<div class="row" style="gap:6px;margin-bottom:8px">${pages.map(p => `<img class="thumb" src="${p.src}" alt="página">`).join('')}</div>
-    <div class="banner ${useful(kind, data) ? 'b-info' : 'b-warn'}">${useful(kind, data) ? `✅ ${source === 'ia' ? 'Lido com a IA' : 'Lido no celular'}. <b>Confira cada campo</b> antes de salvar.` : `⚠️ Não consegui achar as informações automaticamente.${note ? ' ' + esc(note) : ''} Preencha abaixo.`}</div>`;
+  if (kind === 'outro' && !SCAN.guessed) { closeModal('mScan'); openDocForm(pages, { kind: data.kind, title: data.title, doctor: data.doctor, date: data.date }); return; }
+  let h = `<div class="fg" style="margin-bottom:8px"><label>${SCAN.guessed ? '🔍 Identifiquei como (pode trocar):' : 'Tipo de papel'}</label><select class="fc" id="scKindSel">${Object.entries(SCAN_KINDS).filter(([k]) => k !== 'auto').map(([k, v]) => `<option value="${k}" ${k === kind ? 'selected' : ''}>${v[0]} ${v[1]}</option>`).join('')}</select></div>
+    <div class="small muted" style="margin-bottom:6px">📄 ${pages.pdfOrig ? 'O PDF original fica guardado' : 'Vai ser guardado como PDF'}, com o texto pesquisável${cfg().savePdf !== false && NATIVE ? ', e uma cópia vai para a pasta Documentos/AgendaMedica do celular' : ''}.</div>`;
+  if (kind === 'outro') { h += `<div class="acts" style="flex-direction:column"><button class="btn btn-ok" data-act="scanAsDoc">📄 Continuar e guardar o documento</button></div>`; $('#scBody').innerHTML = h; if (!$('#mScan').classList.contains('open')) openModal('mScan'); return; }
+  h += `<div class="row" style="gap:6px;margin-bottom:8px">${pages.map(p => `<img class="thumb" src="${p.src}" alt="página">`).join('')}</div>
+    <div class="banner ${useful(kind, data) ? 'b-info' : 'b-warn'}">${useful(kind, data) ? `✅ ${source === 'ia' ? 'Lido com a IA' : pages.some(p => p.fromPdf) ? 'Lido direto do arquivo PDF' : 'Lido no celular'}. <b>Confira cada campo</b> antes de salvar.` : `⚠️ Não consegui achar as informações automaticamente.${note ? ' ' + esc(note) : ''} Preencha abaixo.`}</div>`;
   if (source !== 'ia') h += aiReady() ? `<button class="btn btn-2 btn-wide" data-act="scanAi" style="margin-bottom:10px">🤖 Ler de novo com IA (melhor para letra à mão)</button>`
     : `<div class="hint" style="margin-bottom:10px">💡 Receita escrita à mão? Ligue a leitura com IA em ⚙️ Ajustes → “🤖 Leitura com IA”.</div>`;
   if (kind === 'receita') {
@@ -510,7 +532,6 @@ function renderReview() {
       (data.meds.length ? data.meds.map((x, i) => { const m = state.meds.find(y => y.id === x.medId); return `<div class="scan-item ${x.on ? '' : 'off'}">${chk(`meds.${i}.on`, x.on, `<b>${esc(m.name)} ${esc(m.dose)}</b>`)}${fld(`Quantidade a cada retirada (${unitOf(m)})`, `meds.${i}.qty`, x.qty ?? '', 'number', 'step="any"')}</div>`; }).join('') : '<div class="muted">Cadastre os remédios primeiro.</div>') +
       `<div class="acts" style="flex-direction:column"><button class="btn btn-ok" data-act="scanSave">📅 Agendar as retiradas</button><button class="btn btn-2" data-act="scanOnlyDoc">📄 Só guardar o comprovante</button></div>`;
   }
-  if (kind === 'outro') { closeModal('mScan'); openDocForm(pages, { kind: data.kind, title: data.title, doctor: data.doctor, date: data.date }); return; }
   $('#scBody').innerHTML = h; $('#mScan .box').scrollTop = 0;
   if (!$('#mScan').classList.contains('open')) openModal('mScan');
 }
@@ -549,7 +570,7 @@ async function scanSave(onlyDoc) {
     speak(`Pronto! Cadastrei ${done.length} remédio${done.length > 1 ? 's' : ''}: ${done.map(m => `${m.name}, ${m.dose}, às ${m.times.map(sayTime).join(' e ')}`).join('; ')}. Confira se está tudo certo.`);
   }
   if (kind === 'consulta') {
-    if (!d.date) { alert('Informe a data.'); return; }
+    if (!d.date) { alert('Informe a data em que foi marcado. Se ainda não marcou (é só o pedido do médico), toque em “📄 Só guardar o papel” e cadastre na agenda quando tiver a data.'); return; }
     const a = { id: uid('a'), type: d.type, title: d.title || d.type, specialty: d.specialty, doctor: d.doctor, date: `${d.date}T${asTime(d.time) || '08:00'}`, location: d.location, prep: d.prep, status: 'Agendada', updatedAt: now, sample: false };
     state.appts.push(a); enqueue('appt', a);
     await saveScanDoc(kind, { title: a.title, doctor: a.doctor, specialty: a.specialty, date: dateKey() });
@@ -584,13 +605,20 @@ async function scanSave(onlyDoc) {
 Object.assign(ACT, {
   scanMenu: () => {
     $('#scT').textContent = '📷 O que você vai fotografar?';
-    $('#scBody').innerHTML = Object.entries(SCAN_KINDS).map(([k, v]) => `<button class="opt" data-act="scanKind" data-id="${k}"><b>${v[0]} ${v[1]}</b>${v[2]}</button>`).join('') +
+    $('#scBody').innerHTML = `<button class="opt" data-act="scanAttach" style="border-color:var(--ok,#2e7d32)"><b>📎 Anexar um PDF ou foto que já está no celular</b>Ex.: resultado de exame do laboratório, receita digital, PDF recebido no WhatsApp ou e-mail. O app descobre o tipo sozinho.</button>` + Object.entries(SCAN_KINDS).map(([k, v]) => `<button class="opt" data-act="scanKind" data-id="${k}"><b>${v[0]} ${v[1]}</b>${v[2]}</button>`).join('') +
       `<div class="hint">${NATIVE ? 'Dica: boa luz, papel esticado e sem sombra. Dá para fotografar várias páginas.' : 'No navegador, as fotos são guardadas, mas o texto só é lido no app Android ou com a leitura por IA.'}</div>`;
     openModal('mScan');
   },
   scanKind: k => { closeModal('mMed'); scanKind(k); },
   scanAi: async () => { collectReview(); await runAi(false); renderReview(); },
   scanAddMed: () => { collectReview(); SCAN.data.meds.push({ on: true, name: '', generic: '', dose: '', form: 'comprimido', perDose: 1, times: ['08:00'], freq: { type: 'todos', days: [] }, withFood: 'Tanto faz', purpose: '', instr: '' }); renderReview(); },
-  scanSave: () => scanSave(false), scanOnlyDoc: () => scanSave(true)
+  scanSave: () => scanSave(false), scanOnlyDoc: () => scanSave(true),
+  scanAsDoc: () => { const d = SCAN.data; closeModal('mScan'); openDocForm(SCAN.pages, { kind: d.kind, title: d.title, doctor: d.doctor, date: d.date }); },
+  scanAttach: async () => { closeModal('mScan'); try { localStorage.setItem('am_scan_kind', 'auto'); } catch (e) {} const pages = await pickFiles(true); if (pages.length) await processScan('auto', pages); else closeModal('mScan'); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id !== 'scKindSel' || !SCAN) return;
+  SCAN.kind = e.target.value; SCAN.guessed = true; SCAN.source = 'celular';
+  SCAN.data = parseOffline(SCAN.kind, SCAN.pages); renderReview();
 });
 document.addEventListener('change', e => { if (e.target.matches('#scBody [data-k$=".on"]')) e.target.closest('.scan-item').classList.toggle('off', !e.target.checked); });

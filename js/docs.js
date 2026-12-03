@@ -118,7 +118,27 @@ async function storePages(pages) {
 async function createDoc(pages, meta) {
   const doc = { id: uid('doc'), kind: meta.kind || 'Outro', title: meta.title || meta.kind || 'Documento', specialty: meta.specialty || '', doctor: meta.doctor || '',
     date: meta.date || dateKey(), medId: meta.medId || null, pages: await storePages(pages), box: null, updatedAt: new Date().toISOString() };
-  state.docs.push(doc); save(); return doc;
+  if (pages.pdfOrig) { doc.pdfId = uid('pdf'); doc.pdfName = pages.pdfOrig.name; try { await IDB.put(doc.pdfId, pages.pdfOrig.blob); } catch (e) { doc.pdfId = null; } }
+  state.docs.push(doc); save();
+  pdfCopyToPhone(doc, pages).catch(e => logProblem('cópia do PDF: ' + (e.message || e)));
+  return doc;
+}
+const pdfName = doc => `${fmtD(doc.date || dateKey()).replace(/\//g, '-')} ${norm(`${doc.kind} ${doc.title}`).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'documento'}.pdf`.replace(/\s+/g, '_');
+/** Monta o PDF do documento: o original, se veio de um PDF; senão, as fotos com o texto pesquisável por baixo */
+async function docPdfBlob(doc, pages) {
+  if (doc.pdfId) { const b = await IDB.get(doc.pdfId).catch(() => null); if (b) return b; }
+  let pg = pages && pages.length ? pages.map(p => ({ src: p.src, lines: p.lines || [] })) : [];
+  if (!pg.length) for (const p of doc.pages || []) { const src = await pageSrc(p); if (src) pg.push({ src, lines: p.lines }); }
+  if (!pg.length) return null;
+  return buildPdf(pg, `${doc.kind} - ${doc.title}`);
+}
+/** Guarda uma cópia em PDF na pasta Documentos/AgendaMedica do celular (dá para abrir em qualquer app de arquivos) */
+async function pdfCopyToPhone(doc, pages) {
+  if (!NATIVE || cfg().savePdf === false || !plug('Filesystem')) return;
+  const blob = await docPdfBlob(doc, pages); if (!blob) return;
+  const name = pdfName(doc);
+  await plug('Filesystem').writeFile({ path: `AgendaMedica/${name}`, data: await blobToBase64(blob), directory: 'DOCUMENTS', recursive: true });
+  doc.pdfFile = `Documentos/AgendaMedica/${name}`; save();
 }
 $('#fDocForm').addEventListener('submit', async e => {
   e.preventDefault(); const fd = new FormData(e.target);
@@ -131,14 +151,13 @@ $('#fDocForm').addEventListener('submit', async e => {
 /* ---------- PDF ---------- */
 async function docPdf(doc, med) {
   try {
-    toast('📄 Gerando o PDF...');
-    let pages = [];
-    if (doc) for (const p of doc.pages || []) { const src = await pageSrc(p); if (src) pages.push({ src, lines: p.lines }); }
-    else if (med) pages = [{ src: recipeSVG(med).src, lines: [] }];
-    if (!pages.length) { toast('As fotos deste documento estão em outro celular.'); return; }
-    const title = doc ? `${doc.kind} - ${doc.title}` : `Receita - ${med.name}`;
-    const blob = await buildPdf(pages, title);
-    await downloadOrShare(blob, `${norm(title).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'documento'}.pdf`);
+    toast('📄 Preparando o PDF...');
+    if (doc) {
+      const blob = await docPdfBlob(doc); if (!blob) { toast('As fotos deste documento estão em outro celular.'); return; }
+      await downloadOrShare(blob, pdfName(doc)); return;
+    }
+    const blob = await buildPdf([{ src: recipeSVG(med).src, lines: [] }], `Receita - ${med.name}`);
+    await downloadOrShare(blob, `receita-${norm(med.name).replace(/[^a-z0-9]+/g, '-')}.pdf`);
   } catch (e) { toast('⚠️ Não consegui gerar o PDF: ' + e.message); }
 }
 
@@ -178,7 +197,7 @@ Object.assign(ACT, {
   },
   delDoc: () => {
     const d = curDoc(); if (!d || !confirm('Apagar este documento do celular?')) return;
-    for (const p of d.pages || []) if (p.imageId) IDB.del(p.imageId);
+    for (const p of d.pages || []) if (p.imageId) IDB.del(p.imageId); if (d.pdfId) IDB.del(d.pdfId);
     state.docs = state.docs.filter(x => x.id !== d.id); state.deleted[d.id] = new Date().toISOString(); save(); render(); closeModal('mView');
   }
 });

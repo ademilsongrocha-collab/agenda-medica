@@ -580,6 +580,7 @@ body.hc .toast{background:#ff0;color:#000}
    </fieldset>
    <fieldset><legend>📷 Fotos de documentos</legend>
      <label class="check"><input type="checkbox" name="useScanner" /> Mostrar também o “Scanner do Google” (recorta e endireita sozinho)</label>
+     <label class="check"><input type="checkbox" name="savePdf" /> Guardar uma cópia em PDF de cada documento na pasta <b>Documentos/AgendaMedica</b> do celular</label>
      <div class="hint">Em alguns celulares o scanner do Google não funciona. Se o app fechar ao usar, desligue esta opção. A câmera normal funciona sempre.</div>
    </fieldset>
    <fieldset><legend>🤖 Leitura com IA (opcional)</legend>
@@ -647,7 +648,7 @@ body.hc .toast{background:#ff0;color:#000}
    Dados: localStorage (cadastros e registros) + IndexedDB (fotos)
    Planilha: Google Apps Script (fila offline, envio em lote)
    ===================================================================== */
-const VERSION = '4.0.1';
+const VERSION = '4.1.0';
 const LS_KEY = '@agenda_medica_v3';
 /* ID da PLANILHA-MODELO (pública, só leitura). Com ele, o botão “Criar a planilha da família” faz uma cópia
    com 1 toque — a cópia já vem com todo o código. Deixe '' se ainda não criou o modelo. */
@@ -1935,7 +1936,7 @@ function openSettings() {
   for (const k of ['sisMax', 'diaMax', 'sisMin', 'diaMin', 'gMin', 'gJejum', 'gPos']) f.elements['t_' + k].value = c.targets[k];
   $('#sheetInfo').textContent = sheetReady() ? `Última sincronização: ${state.lastSync ? fmtDT(state.lastSync) : 'ainda não'} • Na fila: ${state.queue.length}${syncError ? ' • Erro: ' + syncError : ''}` : 'Planilha não ligada. Veja o guia de instalação.';
   renderTgStatus(); if (window.renderSyncStatus) renderSyncStatus();
-  f.elements.useScanner.checked = !!c.useScanner;
+  f.elements.useScanner.checked = !!c.useScanner; f.elements.savePdf.checked = c.savePdf !== false;
   { const a = c.ai || {}; f.elements.aiProvider.value = a.provider || ''; f.elements.aiKey.value = a.key || ''; f.elements.aiModel.value = a.model || ''; f.elements.aiAuto.checked = !!a.auto; f.elements.aiConsent.checked = !!a.consent; }
   f.elements.exportFreq.value = c.exportFreq || 'semanal'; f.elements.exportBackup.checked = c.exportBackup !== false;
   $('#exportInfo').textContent = state.lastExportSent ? 'Último envio: ' + fmtDT(state.lastExportSent) : 'Ainda não enviada.';
@@ -1949,7 +1950,7 @@ async function saveSettings(e) {
   c.sheetUrl = f.elements.sheetUrl.value.trim(); c.sheetToken = f.elements.sheetToken.value.trim();
   c.fontScale = Number(f.elements.fontScale.value) || 1; c.contrast = f.elements.contrast.checked;
   c.exportFreq = f.elements.exportFreq.value; c.exportBackup = f.elements.exportBackup.checked;
-  c.useScanner = f.elements.useScanner.checked;
+  c.useScanner = f.elements.useScanner.checked; c.savePdf = f.elements.savePdf.checked;
   c.ai = { provider: f.elements.aiProvider.value, key: f.elements.aiKey.value.trim(), model: f.elements.aiModel.value.trim(), auto: f.elements.aiAuto.checked, consent: f.elements.aiConsent.checked };
   if (c.ai.provider && c.ai.key && !c.ai.consent) alert('Para a IA funcionar, marque que concorda em enviar as fotos para leitura.');
   for (const k of ['sisMax', 'diaMax', 'sisMin', 'diaMin', 'gMin', 'gJejum', 'gPos']) { const v = num(f.elements['t_' + k].value); if (v) c.targets[k] = v; }
@@ -2446,6 +2447,7 @@ setTimeout(() => { checkReminders(); checkMissed(); flushQueue(); flushTg(); che
 </script>
 <script src="js/pdf.js"></script>
 <script src="js/docs.js"></script>
+<script src="js/pdfin.js"></script>
 <script src="js/scan.js"></script>
 <script src="js/voz.js"></script>
 <script src="js/sync.js"></script>
